@@ -12,6 +12,12 @@ public struct TimeOfDay: Hashable, Comparable, Sendable, CustomStringConvertible
         self.minutes = hour * 60 + minute
     }
 
+    /// Wall-clock time of `date` in `calendar`'s time zone.
+    public init(date: Date, calendar: Calendar = .current) {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        self.minutes = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
     /// Parses "9:00", "09:00", "9.00".
     public init?(_ string: String) {
         let s = string.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ".", with: ":")

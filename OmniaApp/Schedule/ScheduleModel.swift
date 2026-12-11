@@ -70,6 +70,14 @@ final class ScheduleModel {
             .map { $0 }
     }
 
+    /// The next scheduled lesson of a subject that hasn't started yet (within ~2 months).
+    func nextLesson(subjectID: UUID, after now: Date = Date()) -> ResolvedLesson? {
+        let today = LocalDay(date: now)
+        let time = TimeOfDay(date: now)
+        return lessons(from: today, through: today.adding(days: 60))
+            .first { $0.subject.id == subjectID && $0.occurrence.status == .scheduled && ($0.day > today || $0.time.start > time) }
+    }
+
     func lesson(id: UUID, around day: LocalDay) -> ResolvedLesson? {
         lessons(from: day.adding(days: -60), through: day.adding(days: 60)).first { $0.id == id }
     }

@@ -11,15 +11,38 @@ struct TasksView: View {
     @Query(filter: #Predicate<TaskRecord> { $0.isDone }, sort: \TaskRecord.completedAt, order: .reverse) private var done: [TaskRecord]
     @State private var newTitle = ""
     @State private var showDone = false
+    /// When set, a new task becomes homework for the next lesson of this subject.
+    @State private var linkSubjectID: UUID?
 
     var body: some View {
         List {
             Section {
                 HStack {
-                    TextField("Новая задача", text: $newTitle).onSubmit(add)
+                    TextField(linkSubjectID == nil ? "Новая задача" : "Домашка к следующей паре", text: $newTitle).onSubmit(add)
+                    if let subjects = schedule.active?.subjects, !subjects.isEmpty {
+                        Menu {
+                            Picker("Предмет", selection: $linkSubjectID) {
+                                Text("Без предмета").tag(UUID?.none)
+                                ForEach(subjects) { s in
+                                    Text(s.name).tag(Optional(s.id))
+                                }
+                            }
+                        } label: {
+                            Image(systemName: linkSubjectID == nil ? "book.closed" : "book.closed.fill")
+                        }
+                        .accessibilityLabel("Привязать к паре")
+                    }
                     Button("Добавить", systemImage: "plus.circle.fill", action: add)
                         .labelStyle(.iconOnly)
                         .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } footer: {
+                if let sid = linkSubjectID, let s = schedule.active?.subject(id: sid) {
+                    if let next = schedule.nextLesson(subjectID: sid) {
+                        Text("Будет привязано к паре «\(s.displayShort)» \(next.day.weekday.shortRu) \(next.day.day).\(String(format: "%02d", next.day.month)) и переедет вместе с ней.")
+                    } else {
+                        Text("Ближайшей пары «\(s.displayShort)» нет — задача будет без срока.")
+                    }
                 }
             }
             Section("Открытые") {
@@ -42,7 +65,12 @@ struct TasksView: View {
     private func add() {
         let t = newTitle.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
-        context.insert(TaskRecord(title: t))
+        if let sid = linkSubjectID, let next = schedule.nextLesson(subjectID: sid) {
+            schedule.pin(next) // fixes the id so the link survives moves
+            context.insert(TaskRecord(title: t, dueDay: next.day, occurrenceID: next.id, subjectID: sid))
+        } else {
+            context.insert(TaskRecord(title: t, subjectID: linkSubjectID))
+        }
         try? context.save()
         newTitle = ""
     }
