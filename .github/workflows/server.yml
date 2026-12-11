@@ -18,6 +18,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container: swift:6.3-noble
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Test
