@@ -13,6 +13,7 @@ struct SettingsView: View {
         Form {
             Section {
                 Button("Модули на главном экране", systemImage: "square.grid.2x2") { showModules = true }
+                NavigationLink { ReminderSettingsView() } label: { Label("Напоминания", systemImage: "bell") }
             }
             Section {
                 SecureField("gsk_…", text: $groqKey)
