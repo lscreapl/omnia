@@ -11,18 +11,8 @@ struct OmniaApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        ScreenshotMode.prepareDefaults()
-        let container: ModelContainer
-        do {
-            container = try OmniaDatabase.makeContainer(inMemory: ScreenshotMode.isActive)
-        } catch {
-            // A broken store must not brick the app: fall back to memory and show a banner.
-            container = try! OmniaDatabase.makeContainer(inMemory: true)
-        }
-        self.container = container
-        let model = AppModel(context: container.mainContext)
-        ScreenshotMode.seed(context: container.mainContext, schedule: model.schedule)
-        _app = State(initialValue: model)
+        container = AppEnvironment.container
+        _app = State(initialValue: AppEnvironment.model)
     }
 
     var body: some Scene {
@@ -45,6 +35,26 @@ struct OmniaApp: App {
             if phase == .background { ServerSync.autoSendIfNeeded(context: container.mainContext) }
         }
     }
+}
+
+/// The one database and app model of the process, shared by the UI and Siri / Shortcuts intents
+/// (an intent can run before or without any window).
+enum AppEnvironment {
+    static let container: ModelContainer = {
+        ScreenshotMode.prepareDefaults()
+        do {
+            return try OmniaDatabase.makeContainer(inMemory: ScreenshotMode.isActive)
+        } catch {
+            // A broken store must not brick the app: fall back to memory.
+            return try! OmniaDatabase.makeContainer(inMemory: true)
+        }
+    }()
+
+    static let model: AppModel = {
+        let model = AppModel(context: container.mainContext)
+        ScreenshotMode.seed(context: container.mainContext, schedule: model.schedule)
+        return model
+    }()
 }
 
 /// App-wide state: enabled modules and per-module models.
