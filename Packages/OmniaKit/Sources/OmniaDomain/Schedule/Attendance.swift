@@ -44,6 +44,37 @@ public struct AttendanceStats: Hashable, Sendable {
         return Double(present + late) / Double(denominator)
     }
 
+    /// Attended and marked counts that make up `rate`.
+    private var attendedCount: Int { present + late }
+    private var markedCount: Int { present + late + absent }
+
+    /// How many more lessons can be missed while staying at or above `percent`
+    /// (nil when nothing is marked yet or the rate is already below).
+    public func absencesLeft(percent: Int = 70) -> Int? {
+        guard markedCount > 0, percent > 0 else { return nil }
+        let slack = 100 * attendedCount - percent * markedCount
+        return slack >= 0 ? slack / percent : nil
+    }
+
+    /// How many lessons in a row must be attended to get back to `percent` (0 when already there).
+    public func attendToRecover(percent: Int = 70) -> Int {
+        guard percent < 100 else { return absent > 0 ? Int.max : 0 }
+        let deficit = percent * markedCount - 100 * attendedCount
+        guard deficit > 0 else { return 0 }
+        return (deficit + (100 - percent) - 1) / (100 - percent)
+    }
+
+    /// One-line hint about the attendance margin, in Russian.
+    public func marginHint(percent: Int = 70) -> String? {
+        guard markedCount > 0 else { return nil }
+        if let left = absencesLeft(percent: percent) {
+            if left == 0 { return "Запаса нет: следующий пропуск опустит ниже \(percent)%" }
+            return "Можно пропустить ещё \(RussianPlural.count(left, "пару", "пары", "пар")) (порог \(percent)%)"
+        }
+        let need = attendToRecover(percent: percent)
+        return "Ниже \(percent)%: чтобы вернуться, посети \(RussianPlural.count(need, "пару", "пары", "пар")) подряд"
+    }
+
     /// Stats for lessons that happened up to and including `today`.
     public static func compute(
         lessons: [ResolvedLesson],

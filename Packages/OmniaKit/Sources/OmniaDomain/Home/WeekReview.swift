@@ -9,6 +9,8 @@ public struct WeekReview: Hashable, Sendable {
     public var nextWeekFirst: ResolvedLesson?
     public var nextWeekDue: Int
     public var nextWeekStart: LocalDay
+    /// Subjects whose attendance has dropped below the threshold.
+    public var atRisk: [String] = []
 
     /// Shown Saturday through Monday (Monday: "this week" has just begun).
     public static func isShown(on day: LocalDay) -> Bool {
@@ -21,7 +23,7 @@ public struct WeekReview: Hashable, Sendable {
     ///   - completedAt: completion days of done tasks.
     ///   - openDue: effective due days of open tasks.
     public static func make(today: LocalDay, pastLessons: [ResolvedLesson], marks: [UUID: AttendanceStatus],
-                            upcomingLessons: [ResolvedLesson], completedAt: [LocalDay], openDue: [LocalDay]) -> WeekReview {
+                            upcomingLessons: [ResolvedLesson], completedAt: [LocalDay], openDue: [LocalDay], atRisk: [String] = []) -> WeekReview {
         let weekAgo = today.adding(days: -7)
         let start = today.weekday == .monday ? today : today.mondayOfWeek.adding(days: 7)
         let end = start.adding(days: 6)
@@ -41,7 +43,7 @@ public struct WeekReview: Hashable, Sendable {
             attended: attended, missed: missed,
             nextWeekLessons: next.count, nextWeekFirst: next.first,
             nextWeekDue: openDue.filter { $0 >= start && $0 <= end }.count,
-            nextWeekStart: start)
+            nextWeekStart: start, atRisk: atRisk)
     }
 
     public var lines: [String] {
@@ -58,6 +60,7 @@ public struct WeekReview: Hashable, Sendable {
             out.append("На следующей неделе пар нет")
         }
         if nextWeekDue > 0 { out.append("Сдать: \(RussianPlural.count(nextWeekDue, "задание", "задания", "заданий"))") }
+        if !atRisk.isEmpty { out.append("Посещаемость ниже 70%: \(atRisk.joined(separator: ", "))") }
         return out
     }
 }
