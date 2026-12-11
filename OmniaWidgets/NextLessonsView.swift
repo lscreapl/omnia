@@ -34,7 +34,7 @@ struct NextLessonsView: View {
                 if let l = upcoming.first {
                     VStack(alignment: .leading) {
                         Text(header(for: l)).font(.caption2)
-                        Text(l.shortTitle).font(.headline).lineLimit(1)
+                        Text(l.shortTitle + (l.homework != nil ? " · ДЗ" : "")).font(.headline).lineLimit(1)
                         Text([l.start.description + "–" + l.end.description, l.room].compactMap { $0 }.joined(separator: " · ")).font(.caption2)
                     }
                 } else {
@@ -90,6 +90,11 @@ struct NextLessonsView: View {
                                 Text(family == .systemSmall ? l.shortTitle : l.title)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(1)
+                                if let n = l.homework {
+                                    Image(systemName: "book.closed.fill").font(.system(size: 8))
+                                        .foregroundStyle(.orange)
+                                        .accessibilityLabel("Домашка: \(n)")
+                                }
                             }
                             Text([l.start.description + "–" + l.end.description, l.room].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption2)

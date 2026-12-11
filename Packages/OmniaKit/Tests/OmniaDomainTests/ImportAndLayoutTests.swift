@@ -94,6 +94,22 @@ import Testing
         #expect(try! JSONDecoder().decode(WidgetSnapshot.self, from: data) == snap)
     }
 
+    @Test func snapshotCarriesHomeworkAndReadsOldFormat() throws {
+        let f = Fixture()
+        let mon = Fixture.weekA
+        let plain = WidgetSnapshot.make(timetable: f.tt, stored: [], today: mon, days: 7, scheduleEnabled: true)
+        let first = try #require(plain.lessons.first)
+        let snap = WidgetSnapshot.make(timetable: f.tt, stored: [], today: mon, days: 7, scheduleEnabled: true,
+                                       homework: [first.id: 2])
+        #expect(snap.lessons.first?.homework == 2)
+        #expect(snap.lessons.dropFirst().allSatisfy { $0.homework == nil })
+        // Snapshots written by older versions have no "homework" key.
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(plain)) as? [String: Any])
+        json["lessons"] = (json["lessons"] as? [[String: Any]])?.map { var l = $0; l.removeValue(forKey: "homework"); return l }
+        let old = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(old.lessons.count == plain.lessons.count)
+    }
+
     @Test func attendanceRate() {
         let f = Fixture()
         let lessons = ScheduleEngine.resolve(f.tt, stored: [], from: Fixture.weekA, through: Fixture.weekA.adding(days: 13))

@@ -130,6 +130,8 @@ struct RecordingDetail: View {
     @Bindable var recording: RecordingRecord
     let runner: VoiceJobRunner
     @Environment(\.modelContext) private var context
+    @Environment(ScheduleModel.self) private var schedule
+    @State private var added: Set<String> = []
 
     var body: some View {
         List {
@@ -160,10 +162,31 @@ struct RecordingDetail: View {
             if let summary = recording.summary {
                 Section("Сводка") { Text(summary).textSelection(.enabled) }
             }
+            if let summary = recording.summary {
+                let items = SummaryTasks.extract(summary)
+                if !items.isEmpty {
+                    Section {
+                        ForEach(items, id: \.self) { item in
+                            Button {
+                                addTask(item)
+                            } label: {
+                                Label(item, systemImage: added.contains(item) ? "checkmark.circle.fill" : "plus.circle")
+                            }
+                            .disabled(added.contains(item))
+                        }
+                    } header: {
+                        Text("Задачи из записи")
+                    } footer: {
+                        if let lesson = lesson {
+                            Text("Привяжутся к следующей паре «\(lesson.subject.displayShort)», если срок не назван.")
+                        }
+                    }
+                }
+            }
             if let t = recording.transcript {
                 Section("Текст") {
                     Text(t).textSelection(.enabled)
-                    Button("В Входящие", systemImage: "tray.and.arrow.down") {
+                    Button("Во «Входящие»", systemImage: "tray.and.arrow.down") {
                         context.insert(InboxRecord(text: recording.summary ?? t, source: "voice"))
                         try? context.save()
                     }
@@ -172,5 +195,19 @@ struct RecordingDetail: View {
         }
         .navigationTitle(recording.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The lesson this recording was made in (matched by time).
+    private var lesson: ResolvedLesson? {
+        let end = recording.createdAt
+        let start = end.addingTimeInterval(-recording.duration)
+        let day = LocalDay(date: start)
+        return LectureMatcher.lesson(start: start, end: end, in: schedule.lessons(from: day, through: LocalDay(date: end)))
+    }
+
+    private func addTask(_ text: String) {
+        let plan = TaskCreation.plan(text, schedule: schedule, forcedSubjectID: lesson?.subject.id)
+        TaskCreation.create(plan, schedule: schedule, context: context)
+        added.insert(text)
     }
 }

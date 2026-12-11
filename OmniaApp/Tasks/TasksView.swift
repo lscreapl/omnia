@@ -82,6 +82,7 @@ struct TaskRow: View {
                 task.isDone.toggle()
                 task.completedAt = task.isDone ? Date() : nil
                 try? context.save()
+                schedule.refreshWidgets()
             } label: {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title3)

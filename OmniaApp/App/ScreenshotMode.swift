@@ -54,12 +54,14 @@ enum ScreenshotMode {
         }
         context.insert(TaskRecord(title: "Продлить пропуск в библиотеку"))
         context.insert(TaskRecord(title: "Записаться на консультацию", dueDay: today.adding(days: 3)))
+        context.insert(TaskRecord(title: "Сдать реферат по истории", dueDay: today.adding(days: -1)))
+        context.insert(TaskRecord(title: "Оплатить общежитие", dueDay: today))
         context.insert(InboxRecord(text: "Идея: виджет с обратным отсчётом до сессии"))
         context.insert(InboxRecord(text: "Купить тетрадь в клетку и маркеры"))
         context.insert(InboxRecord(text: "Спросить у старосты про перенос лабы", source: "voice"))
         let rec = RecordingRecord(id: UUID(), title: "Лекция по истории", fileName: "demo.m4a", folder: "Лекции", duration: 4_980)
         rec.transcript = "Сегодня мы разбираем реформы середины девятнадцатого века…"
-        rec.summary = "Реформы 1860-х: крестьянская, земская, судебная. К семинару — конспект главы 4."
+        rec.summary = "Реформы 1860-х: крестьянская, земская, судебная.\n\nЗадачи:\n- Конспект главы 4 к семинару в пятницу\n- Прочитать статью о судебной реформе"
         rec.state = .done
         context.insert(rec)
         let dream = RecordingRecord(id: UUID(), title: "Сон", fileName: "demo2.m4a", folder: "Сны", duration: 74)

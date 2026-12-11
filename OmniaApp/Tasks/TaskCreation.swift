@@ -51,6 +51,7 @@ enum TaskCreation {
         let task = TaskRecord(title: plan.title, dueDay: plan.due, occurrenceID: plan.lesson?.id, subjectID: plan.subject?.id)
         context.insert(task)
         try? context.save()
+        schedule.refreshWidgets() // widget homework marks + reminders
         return task
     }
 }

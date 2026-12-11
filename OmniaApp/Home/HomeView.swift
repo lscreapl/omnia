@@ -106,6 +106,7 @@ struct UrgentTasksCard: View {
     let today: LocalDay
     let tasks: [TaskRecord]
     @Environment(\.modelContext) private var context
+    @Environment(ScheduleModel.self) private var schedule
 
     var body: some View {
         // Homework for the next lesson is already listed on the lesson card above.
@@ -161,6 +162,7 @@ struct UrgentTasksCard: View {
         t.isDone = true
         t.completedAt = Date()
         try? context.save()
+        schedule.refreshWidgets()
     }
 }
 

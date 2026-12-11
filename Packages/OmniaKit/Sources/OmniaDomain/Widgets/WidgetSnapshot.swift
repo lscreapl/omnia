@@ -26,10 +26,13 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
         public var kind: LessonKind?
         public var isCancelled: Bool
         public var isMoved: Bool
+        /// Open homework linked to this lesson (nil in snapshots from older app versions).
+        public var homework: Int?
 
         public init(id: UUID, day: LocalDay, start: TimeOfDay, end: TimeOfDay, pairNumber: Int, part: LessonPart,
                     title: String, shortTitle: String, colorHex: String, room: String?, kind: LessonKind?,
-                    isCancelled: Bool, isMoved: Bool) {
+                    isCancelled: Bool, isMoved: Bool, homework: Int? = nil) {
+            self.homework = homework
             self.id = id
             self.day = day
             self.start = start
@@ -64,6 +67,7 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
         today: LocalDay,
         days: Int = 8,
         scheduleEnabled: Bool,
+        homework: [UUID: Int] = [:],
         now: Date = Date()
     ) -> WidgetSnapshot {
         guard let tt = timetable else {
@@ -74,7 +78,8 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
             Lesson(id: r.id, day: r.day, start: r.time.start, end: r.time.end, pairNumber: r.slot.number,
                    part: r.occurrence.part, title: r.subject.name, shortTitle: r.subject.displayShort,
                    colorHex: r.subject.colorHex, room: r.occurrence.room, kind: r.occurrence.kind,
-                   isCancelled: r.occurrence.status == .cancelled, isMoved: r.occurrence.isMoved)
+                   isCancelled: r.occurrence.status == .cancelled, isMoved: r.occurrence.isMoved,
+                   homework: homework[r.id].flatMap { $0 > 0 ? $0 : nil })
         }
         return WidgetSnapshot(generatedAt: now, timetableName: tt.name, scheduleEnabled: scheduleEnabled, lessons: lessons)
     }
