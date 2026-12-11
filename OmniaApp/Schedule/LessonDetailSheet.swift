@@ -1,0 +1,154 @@
+import SwiftUI
+import SwiftData
+import OmniaDomain
+import OmniaData
+
+struct LessonDetailSheet: View {
+    let lessonID: UUID
+    let day: LocalDay
+
+    @Environment(ScheduleModel.self) private var schedule
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var moveDate = Date()
+    @State private var moveSlotID: UUID?
+    @State private var movePart: LessonPart = .full
+    @State private var room = ""
+    @State private var homework = ""
+    @State private var showMove = false
+
+    var body: some View {
+        NavigationStack {
+            if let lesson = schedule.lesson(id: lessonID, around: day) {
+                content(lesson)
+                    .onAppear {
+                        moveDate = lesson.day.date() ?? Date()
+                        moveSlotID = lesson.slot.id
+                        movePart = lesson.occurrence.part
+                        room = lesson.occurrence.room ?? ""
+                    }
+            } else {
+                ContentUnavailableView("Пара удалена", systemImage: "trash")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ lesson: ResolvedLesson) -> some View {
+        let tasks = linkedTasks(lesson.id)
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(lesson.subject.name).font(.title3.weight(.semibold))
+                    Text("\(lesson.day.weekday.fullRu), \(lesson.day.day).\(String(format: "%02d", lesson.day.month)) · \(lesson.slot.number) пара · \(lesson.time.description)")
+                        .foregroundStyle(.secondary)
+                    if lesson.occurrence.part != .full {
+                        Text(lesson.occurrence.part.titleRu).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if lesson.occurrence.isMoved {
+                        Label("Перенесено с \(lesson.occurrence.originalDay.weekday.shortRu) \(lesson.occurrence.originalDay.day).\(String(format: "%02d", lesson.occurrence.originalDay.month))",
+                              systemImage: "arrow.turn.down.right")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                }
+                TextField("Аудитория", text: $room)
+                    .onSubmit { schedule.update(lesson, room: room, note: lesson.occurrence.note) }
+            }
+
+            Section("Посещаемость") {
+                HStack {
+                    ForEach(AttendanceStatus.allCases, id: \.self) { status in
+                        let isOn = schedule.marks[lesson.id] == status
+                        Button {
+                            schedule.mark(lesson, isOn ? nil : status)
+                        } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: status.symbol).font(.title3)
+                                Text(status.titleRu).font(.caption2)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(isOn ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Section("Домашка") {
+                ForEach(tasks) { task in
+                    Button {
+                        task.isDone.toggle()
+                        task.completedAt = task.isDone ? Date() : nil
+                        try? context.save()
+                    } label: {
+                        Label(task.title, systemImage: task.isDone ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(task.isDone ? .secondary : .primary)
+                    }
+                }
+                HStack {
+                    TextField("Добавить задание", text: $homework)
+                        .onSubmit { addHomework(lesson) }
+                    Button("Добавить") { addHomework(lesson) }
+                        .disabled(homework.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+
+            Section {
+                DisclosureGroup("Перенести", isExpanded: $showMove) {
+                    DatePicker("День", selection: $moveDate, displayedComponents: .date)
+                    Picker("Пара", selection: $moveSlotID) {
+                        ForEach(schedule.active?.grid.slots ?? []) { slot in
+                            Text("\(slot.number) · \(slot.range.description)").tag(Optional(slot.id))
+                        }
+                    }
+                    Picker("Часть", selection: $movePart) {
+                        ForEach(LessonPart.allCases, id: \.self) { Text($0.titleRu).tag($0) }
+                    }
+                    Button("Перенести") {
+                        guard let slot = moveSlotID else { return }
+                        schedule.move(lesson, to: LocalDay(date: moveDate), slotID: slot, part: movePart)
+                        dismiss()
+                    }
+                }
+                Button(lesson.occurrence.status == .cancelled ? "Вернуть пару" : "Отменить пару") {
+                    schedule.setCancelled(lesson, lesson.occurrence.status != .cancelled)
+                }
+                if lesson.occurrence.ruleID != nil, !lesson.isVirtual {
+                    Button("Как в расписании") { schedule.resetToRule(lesson) }
+                }
+                Button("Удалить только эту пару", role: .destructive) {
+                    schedule.remove(lesson)
+                    dismiss()
+                }
+            }
+        }
+        .navigationTitle(lesson.occurrence.kind?.titleRu ?? "Пара")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Готово") {
+                    if room != (lesson.occurrence.room ?? "") {
+                        schedule.update(lesson, room: room, note: lesson.occurrence.note)
+                    }
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private func linkedTasks(_ id: UUID) -> [TaskRecord] {
+        let d = FetchDescriptor<TaskRecord>(predicate: #Predicate { $0.occurrenceID == id }, sortBy: [SortDescriptor(\.createdAt)])
+        return (try? context.fetch(d)) ?? []
+    }
+
+    private func addHomework(_ lesson: ResolvedLesson) {
+        let title = homework.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else { return }
+        schedule.pin(lesson) // fixes the id so the link survives
+        context.insert(TaskRecord(title: title, dueDay: lesson.day, occurrenceID: lesson.id, subjectID: lesson.subject.id))
+        try? context.save()
+        homework = ""
+    }
+}
