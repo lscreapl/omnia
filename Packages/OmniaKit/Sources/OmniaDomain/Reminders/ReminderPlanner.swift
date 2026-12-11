@@ -72,7 +72,7 @@ public struct HomeworkItem: Hashable, Sendable {
 
 /// One local notification to schedule.
 public struct PlannedReminder: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable { case lesson, homework, morning }
+    public enum Kind: String, Sendable { case lesson, homework, morning, exam }
 
     /// Stable for identical content: changes whenever time or text changes,
     /// so the scheduler only touches what actually changed.
@@ -130,6 +130,16 @@ public enum ReminderPlanner {
                 guard let fire = day.date(at: settings.homeworkTime, calendar: calendar), fire > now else { continue }
                 result.append(homeworkReminder(item, due: due, linked: linked, fire: fire, settings: settings))
             }
+            // Exams and tests get an early heads-up a week and three days ahead.
+            for item in homework where UpcomingExams.isExam(item.title) {
+                let linked = item.occurrenceID.flatMap { byID[$0] }
+                guard let due = linked?.day ?? item.dueDay else { continue }
+                for days in examLeadDays where days > max(0, settings.homeworkDaysBefore) {
+                    guard let fire = due.adding(days: -days).date(at: settings.homeworkTime, calendar: calendar),
+                          fire > now else { continue }
+                    result.append(examReminder(item, due: due, daysBefore: days, fire: fire))
+                }
+            }
         }
 
         if settings.morningEnabled {
@@ -151,7 +161,19 @@ public enum ReminderPlanner {
         return (remove, add)
     }
 
+    /// Days before an exam-like task to send a heads-up.
+    public static let examLeadDays = [7, 3]
+
     // MARK: Content
+
+    static func examReminder(_ h: HomeworkItem, due: LocalDay, daysBefore: Int, fire: Date) -> PlannedReminder {
+        let title = "Через \(RussianPlural.count(daysBefore, "день", "дня", "дней")): \(h.title)"
+        let body = UpcomingExams.Entry(id: h.id, title: h.title, day: due, daysLeft: daysBefore).dateLabel
+        return PlannedReminder(
+            id: makeID(kind: .exam, entity: h.id, fire: fire, content: title + body),
+            kind: .exam, fireDate: fire, title: title, body: body, threadID: "omnia.homework"
+        )
+    }
 
     static func lessonReminder(_ l: ResolvedLesson, fire: Date, minutesBefore: Int) -> PlannedReminder {
         let title = l.subject.displayShort

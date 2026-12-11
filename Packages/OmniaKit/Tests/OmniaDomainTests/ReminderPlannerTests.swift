@@ -176,4 +176,19 @@ import Testing
         let data = try JSONEncoder().encode(s)
         #expect(try JSONDecoder().decode(ReminderSettings.self, from: data) == s)
     }
+
+    @Test func examHeadsUp() {
+        var settings = ReminderSettings()
+        settings.homeworkEnabled = true
+        let exam = HomeworkItem(id: UUID(), title: "Зачёт по физике", dueDay: monday.adding(days: 10))
+        let plain = HomeworkItem(id: UUID(), title: "Реферат", dueDay: monday.adding(days: 10))
+        let plan = ReminderPlanner.plan(lessons: [], homework: [exam, plain], settings: settings, now: at(monday, 0), calendar: calendar)
+        let exams = plan.filter { $0.kind == .exam }
+        #expect(exams.map(\.title) == ["Через 7 дней: Зачёт по физике", "Через 3 дня: Зачёт по физике"])
+        #expect(exams[0].fireDate == at(monday.adding(days: 3), settings.homeworkTime.hour, settings.homeworkTime.minute))
+        #expect(plan.filter { $0.kind == .homework }.count == 2)
+        // A week-ahead reminder that is already in the past is skipped.
+        let late = ReminderPlanner.plan(lessons: [], homework: [exam], settings: settings, now: at(monday.adding(days: 5), 0), calendar: calendar)
+        #expect(late.filter { $0.kind == .exam }.count == 1)
+    }
 }
