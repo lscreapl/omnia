@@ -1,9 +1,11 @@
 import SwiftUI
 import SwiftData
 import OmniaData
+import OmniaDomain
 
 struct VoiceView: View {
     @Environment(\.modelContext) private var context
+    @Environment(ScheduleModel.self) private var schedule
     @Query(sort: \RecordingRecord.createdAt, order: .reverse) private var recordings: [RecordingRecord]
     @State private var recorder = VoiceRecorder()
     @State private var runner = VoiceJobRunner()
@@ -30,7 +32,9 @@ struct VoiceView: View {
                         .opacity(recorder.isRecording ? 1 : 0.25)
                     Button {
                         if recorder.isRecording {
-                            recorder.stop(context: context, folder: folder)
+                            let today = LocalDay.today()
+                            recorder.stop(context: context, folder: folder,
+                                          lessons: schedule.lessons(from: today.adding(days: -1), through: today))
                             Task { await runner.runPending(context: context) }
                         } else {
                             Task { await recorder.start() }
@@ -42,6 +46,11 @@ struct VoiceView: View {
                             .symbolEffect(.pulse, isActive: recorder.isRecording)
                     }
                     .buttonStyle(.plain)
+                    if let lesson = currentLesson {
+                        Label("Идёт «\(lesson.subject.displayShort)» — запись подпишется и попадёт в «Лекции»", systemImage: "graduationcap")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                     if let err = recorder.error {
                         Text(err).font(.caption).foregroundStyle(.red)
                     }
@@ -87,6 +96,15 @@ struct VoiceView: View {
             await runner.runPending(context: context)
         }
         .refreshable { await runner.runPending(context: context) }
+    }
+
+    /// The lesson going on right now, if any.
+    private var currentLesson: ResolvedLesson? {
+        let now = Date()
+        let today = LocalDay(date: now)
+        let t = TimeOfDay(date: now)
+        return schedule.lessons(from: today, through: today)
+            .first { $0.occurrence.status == .scheduled && $0.time.contains(t) }
     }
 
     private func format(_ t: TimeInterval) -> String {
