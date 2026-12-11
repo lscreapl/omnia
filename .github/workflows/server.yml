@@ -1,0 +1,48 @@
+name: Server (Linux)
+
+on:
+  push:
+    paths: ["Server/**", "Packages/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["Server/**", "Packages/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.3-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        working-directory: Server
+        run: swift test --parallel
+      - name: Build release binary
+        working-directory: Server
+        run: |
+          swift build -c release --static-swift-stdlib
+          mkdir -p ../dist
+          cp "$(swift build -c release --show-bin-path)/omnia-server" ../dist/omnia-server-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnia-server-linux-x86_64
+          path: dist/omnia-server-linux-x86_64
+          retention-days: 30
+      - name: Publish "server-latest" release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq gh > /dev/null
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gh release delete server-latest --yes --cleanup-tag || true
+          gh release create server-latest dist/omnia-server-linux-x86_64 \
+            --title "Omnia server (последняя сборка)" \
+            --notes "Сервер из ${GITHUB_SHA::7}. Запуск: chmod +x omnia-server-linux-x86_64 && OMNIA_TOKEN=… ./omnia-server-linux-x86_64" \
+            --prerelease
