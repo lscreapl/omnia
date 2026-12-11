@@ -146,6 +146,30 @@ import Testing
         #expect(!d.add.contains { pending.contains($0.id) })
     }
 
+    @Test func morningOverviewPerStudyDay() throws {
+        let f = Fixture()
+        let all = lessons(f, days: 6)
+        let tue = monday.adding(days: 1)
+        let chinese = try #require(all.first { $0.day == tue && $0.subject.id == f.chinese.id })
+        let hw = HomeworkItem(id: UUID(), title: "Иероглифы", dueDay: tue, occurrenceID: chinese.id)
+        let settings = ReminderSettings(morningEnabled: true, morningTime: TimeOfDay(hour: 7, minute: 30))
+        let plan = ReminderPlanner.plan(lessons: all, homework: [hw], settings: settings, now: at(monday, 8), calendar: calendar)
+        #expect(plan.allSatisfy { $0.kind == .morning })
+        #expect(!plan.contains { $0.fireDate == at(monday, 7, 30) }) // already past
+        let tuesday = try #require(plan.first { $0.fireDate == at(tue, 7, 30) })
+        let count = all.filter { $0.day == tue }.count
+        #expect(tuesday.title.hasPrefix("Сегодня \(count) "))
+        #expect(tuesday.body.contains("Китайский"))
+        #expect(tuesday.body.contains("сдать: 1 задание"))
+    }
+
+    @Test func oldSettingsJSONStillDecodes() throws {
+        let json = #"{"lessonsEnabled":true,"minutesBefore":15,"homeworkEnabled":false,"homeworkDaysBefore":1,"homeworkTime":"19:00"}"#
+        let s = try JSONDecoder().decode(ReminderSettings.self, from: Data(json.utf8))
+        #expect(s.lessonsEnabled && s.minutesBefore == 15)
+        #expect(!s.morningEnabled)
+    }
+
     @Test func settingsRoundTrip() throws {
         let s = ReminderSettings(lessonsEnabled: true, minutesBefore: 30, homeworkEnabled: true, homeworkDaysBefore: 0,
                                  homeworkTime: TimeOfDay(hour: 8, minute: 30))

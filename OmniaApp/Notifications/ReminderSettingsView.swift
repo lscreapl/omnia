@@ -33,6 +33,17 @@ struct ReminderSettingsView: View {
                 Text("Учитываются переносы и отмены.")
             }
 
+            Section {
+                Toggle("Утренняя сводка", isOn: $reminders.settings.morningEnabled)
+                if reminders.settings.morningEnabled {
+                    DatePicker("Время", selection: morningBinding, displayedComponents: .hourAndMinute)
+                }
+            } header: {
+                Text("Утро")
+            } footer: {
+                Text("В учебные дни: сколько пар и с какого времени, предметы, что сдавать.")
+            }
+
             Section("Задания") {
                 Toggle("О заданиях с датой", isOn: $reminders.settings.homeworkEnabled)
                 if reminders.settings.homeworkEnabled {
@@ -65,6 +76,14 @@ struct ReminderSettingsView: View {
                 }
                 schedule.refreshWidgets()
             }
+        }
+    }
+
+    private var morningBinding: Binding<Date> {
+        Binding {
+            LocalDay.today().date(at: reminders.settings.morningTime) ?? Date()
+        } set: { date in
+            reminders.settings.morningTime = TimeOfDay(date: date)
         }
     }
 
