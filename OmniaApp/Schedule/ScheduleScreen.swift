@@ -9,7 +9,7 @@ struct ScheduleScreen: View {
     @State private var sheet: Sheet?
 
     enum Sheet: String, Identifiable {
-        case addLesson, importJSON, timetables, stats, bells
+        case addLesson, importJSON, timetables, stats, bells, subjects, semester
         var id: String { rawValue }
     }
 
@@ -38,6 +38,8 @@ struct ScheduleScreen: View {
             case .timetables: TimetablesSheet()
             case .stats: AttendanceStatsView()
             case .bells: BellGridEditor()
+            case .subjects: SubjectsAndRulesView()
+            case .semester: SemesterEditor()
             }
         }
         .onAppear { schedule.reload() }
@@ -93,7 +95,11 @@ struct ScheduleScreen: View {
             Menu {
                 Button("Добавить пару", systemImage: "plus") { sheet = .addLesson }
                     .disabled(schedule.active == nil)
+                Button("Предметы и пары", systemImage: "list.bullet") { sheet = .subjects }
+                    .disabled(schedule.active == nil)
                 Button("Звонки", systemImage: "bell") { sheet = .bells }
+                    .disabled(schedule.active == nil)
+                Button("Даты семестра и выходные", systemImage: "calendar") { sheet = .semester }
                     .disabled(schedule.active == nil)
                 Button("Посещаемость", systemImage: "chart.bar") { sheet = .stats }
                     .disabled(schedule.active == nil)
