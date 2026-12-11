@@ -156,7 +156,10 @@ public final class ScheduleRepository {
     public func writeWidgetSnapshot(scheduleEnabled: Bool, today: LocalDay = .today()) {
         let tt = activeTimetable()
         let stored = tt.map { storedOccurrences(of: $0.id) } ?? []
-        let snap = WidgetSnapshot.make(timetable: tt, stored: stored, today: today, scheduleEnabled: scheduleEnabled)
+        let open = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone && $0.occurrenceID != nil }))) ?? []
+        var homework: [UUID: Int] = [:]
+        for t in open { if let id = t.occurrenceID { homework[id, default: 0] += 1 } }
+        let snap = WidgetSnapshot.make(timetable: tt, stored: stored, today: today, scheduleEnabled: scheduleEnabled, homework: homework)
         try? SnapshotStore.write(snap)
     }
 }

@@ -82,6 +82,7 @@ struct LessonDetailSheet: View {
                         task.isDone.toggle()
                         task.completedAt = task.isDone ? Date() : nil
                         try? context.save()
+                        schedule.refreshWidgets()
                     } label: {
                         Label(task.title, systemImage: task.isDone ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(task.isDone ? .secondary : .primary)
@@ -176,6 +177,7 @@ struct LessonDetailSheet: View {
         schedule.pin(lesson) // fixes the id so the link survives
         context.insert(TaskRecord(title: title, dueDay: lesson.day, occurrenceID: lesson.id, subjectID: lesson.subject.id))
         try? context.save()
+        schedule.refreshWidgets()
         homework = ""
     }
 }
