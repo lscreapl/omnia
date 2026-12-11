@@ -10,17 +10,50 @@ struct HomeView: View {
     @Query(filter: #Predicate<TaskRecord> { !$0.isDone }) private var openTasks: [TaskRecord]
     @Query(filter: #Predicate<InboxRecord> { !$0.isArchived }) private var inbox: [InboxRecord]
     @State private var showModules = false
+    @State private var query = ""
     private let weather = WeatherModel.shared
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
+        Group {
+            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                dashboard
+            } else {
+                SearchResultsView(query: query)
+            }
+        }
+        .searchable(text: $query, prompt: "Задачи, заметки, записи, предметы")
+        .navigationTitle("Omnia")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
+                    NavigationLink {
+                        SettingsView()
+                    } label: {
+                        Label("Настройки", systemImage: "gearshape")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+        .sheet(isPresented: $showModules) {
+            ModulesSettingsView()
+        }
+    }
+
+    private var dashboard: some View {
         TimelineView(.everyMinute) { context in
             let digest = makeDigest(now: context.date)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if app.modules.isEnabled(.schedule) {
                         NextLessonCard(digest: digest, weather: departureWarning(for: digest, now: context.date))
+                    }
+                    if app.modules.isEnabled(.schedule), let lesson = unmarkedLesson(now: context.date) {
+                        AttendancePromptCard(lesson: lesson)
                     }
                     if app.modules.isEnabled(.tasks),
                        digest.urgent.contains(where: { e in !digest.homeworkForNext.contains { $0.id == e.id } }) {
@@ -43,24 +76,6 @@ struct HomeView: View {
                 .animation(.default, value: digest)
             }
         }
-        .navigationTitle("Omnia")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
-                    NavigationLink {
-                        SettingsView()
-                    } label: {
-                        Label("Настройки", systemImage: "gearshape")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-            }
-        }
-        .sheet(isPresented: $showModules) {
-            ModulesSettingsView()
-        }
     }
 
     private func makeDigest(now: Date) -> TodayDigest {
@@ -71,6 +86,17 @@ struct HomeView: View {
         for t in openTasks { if let s = t.subjectID { subjects[t.id] = s } }
         return TodayDigest.make(today: today, now: TimeOfDay(date: now), lessonsAhead: lessons, openTasks: items,
                                 subjectOf: subjects, lookup: { schedule.lesson(id: $0, around: $1) })
+    }
+
+    /// The latest lesson that ended today and has no attendance mark yet.
+    /// Only for people who track attendance at all (at least one mark exists).
+    private func unmarkedLesson(now: Date) -> ResolvedLesson? {
+        guard !schedule.marks.isEmpty else { return nil }
+        let today = LocalDay(date: now)
+        let t = TimeOfDay(date: now)
+        return schedule.lessons(from: today, through: today)
+            .filter { $0.occurrence.status == .scheduled && $0.time.end <= t && schedule.marks[$0.id] == nil }
+            .max { $0.time.end < $1.time.end }
     }
 
     /// Rain/snow/cold warning when the user leaves for the next lesson's day.
@@ -97,6 +123,36 @@ struct HomeView: View {
         case .voice:
             return nil
         }
+    }
+}
+
+/// "Физика закончилась — был?" with one-tap attendance marks.
+struct AttendancePromptCard: View {
+    let lesson: ResolvedLesson
+    @Environment(ScheduleModel.self) private var schedule
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("«\(lesson.subject.displayShort)» закончилась (\(lesson.time.description)). Отметить?")
+                .font(.subheadline)
+            HStack(spacing: 8) {
+                ForEach([AttendanceStatus.present, .late, .absent, .excused], id: \.self) { status in
+                    Button {
+                        schedule.mark(lesson, status)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: status.symbol)
+                            Text(status.titleRu).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel(status.titleRu)
+                }
+            }
+        }
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
