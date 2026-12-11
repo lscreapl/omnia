@@ -1,0 +1,82 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["OmniaApp/**", "OmniaWidgets/**", ".github/workflows/screenshots.yml"]
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              if "iOS" not in rt: continue
+              for x in devs:
+                  if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]:
+                      best=(rt,x["udid"],x["name"]) if best is None or rt>=best[0] else best
+          print(best[1]); print(best[2],file=sys.stderr)')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project Omnia.xcodeproj -scheme Omnia -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | xcbeautify --renderer github-actions
+
+      - name: Take screenshots
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/Omnia.app
+          BID=com.lscreapl.omnia
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location "$BID" || true
+          xcrun simctl privacy "$UDID" grant microphone "$BID" || true
+          mkdir -p shots
+          shoot() { # name screen appearance
+            xcrun simctl ui "$UDID" appearance "$3"
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            xcrun simctl launch "$UDID" "$BID" -screenshot "$2" -AppleLanguages "(ru)" -AppleLocale ru_RU
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "shots/$1.png"
+          }
+          shoot 01-home home light
+          shoot 02-schedule-3days schedule light
+          shoot 03-schedule-week schedule7 light
+          shoot 04-lesson lesson light
+          shoot 05-tasks tasks light
+          shoot 06-inbox inbox light
+          shoot 07-voice voice light
+          shoot 08-weather weather light
+          shoot 09-settings settings light
+          shoot 10-widgets widgets light
+          shoot 11-home-dark home dark
+          shoot 12-schedule-dark schedule dark
+          shoot 13-widgets-dark widgets dark
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+          retention-days: 30

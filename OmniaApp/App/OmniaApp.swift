@@ -11,20 +11,29 @@ struct OmniaApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        ScreenshotMode.prepareDefaults()
         let container: ModelContainer
         do {
-            container = try OmniaDatabase.makeContainer()
+            container = try OmniaDatabase.makeContainer(inMemory: ScreenshotMode.isActive)
         } catch {
             // A broken store must not brick the app: fall back to memory and show a banner.
             container = try! OmniaDatabase.makeContainer(inMemory: true)
         }
         self.container = container
-        _app = State(initialValue: AppModel(context: container.mainContext))
+        let model = AppModel(context: container.mainContext)
+        ScreenshotMode.seed(context: container.mainContext, schedule: model.schedule)
+        _app = State(initialValue: model)
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                if let screen = ScreenshotMode.screen {
+                    ScreenshotRootView(screen: screen)
+                } else {
+                    RootView()
+                }
+            }
                 .environment(app)
                 .environment(app.schedule)
         }

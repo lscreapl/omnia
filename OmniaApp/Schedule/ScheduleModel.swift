@@ -29,6 +29,10 @@ final class ScheduleModel {
         marks = repository.attendance()
     }
 
+    func widgetSnapshot(today: LocalDay = .today()) -> WidgetSnapshot {
+        WidgetSnapshot.make(timetable: active, stored: stored, today: today, scheduleEnabled: scheduleEnabled)
+    }
+
     func refreshWidgets() {
         repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled)
         WidgetCenter.shared.reloadAllTimelines()

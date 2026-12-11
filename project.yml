@@ -26,6 +26,7 @@ targets:
     platform: iOS
     sources:
       - path: OmniaApp
+      - path: OmniaWidgets/NextLessonsView.swift
     dependencies:
       - package: OmniaKit
         product: OmniaDomain
