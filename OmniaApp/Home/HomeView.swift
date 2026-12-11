@@ -128,9 +128,11 @@ struct AttendancePromptCard: View {
                     Button {
                         schedule.mark(lesson, status)
                     } label: {
-                        Label(status.titleRu, systemImage: status.symbol)
-                            .labelStyle(.iconOnly)
-                            .frame(maxWidth: .infinity, minHeight: 32)
+                        VStack(spacing: 2) {
+                            Image(systemName: status.symbol)
+                            Text(status.titleRu).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 36)
                     }
                     .buttonStyle(.bordered)
                     .accessibilityLabel(status.titleRu)
