@@ -44,7 +44,7 @@ struct ReminderSettingsView: View {
                 Text("В учебные дни: сколько пар и с какого времени, предметы, что сдавать.")
             }
 
-            Section("Задания") {
+            Section {
                 Toggle("О заданиях с датой", isOn: $reminders.settings.homeworkEnabled)
                 if reminders.settings.homeworkEnabled {
                     Picker("Когда", selection: $reminders.settings.homeworkDaysBefore) {
@@ -53,6 +53,12 @@ struct ReminderSettingsView: View {
                         Text("За 2 дня").tag(2)
                     }
                     DatePicker("Время", selection: timeBinding, displayedComponents: .hourAndMinute)
+                }
+            } header: {
+                Text("Задания")
+            } footer: {
+                if reminders.settings.homeworkEnabled {
+                    Text("Об экзаменах, зачётах и контрольных напомним ещё и за неделю и за 3 дня.")
                 }
             }
 
