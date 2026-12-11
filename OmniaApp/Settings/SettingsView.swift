@@ -6,7 +6,6 @@ import OmniaData
 struct SettingsView: View {
     @Environment(ScheduleModel.self) private var schedule
     @State private var groqKey = Keychain.get(Keychain.Keys.groq) ?? ""
-    @AppStorage("server.url") private var serverURL = ""
     @State private var showModules = false
 
     var body: some View {
@@ -26,16 +25,7 @@ struct SettingsView: View {
             } footer: {
                 Text("Ключ хранится только в связке ключей этого телефона.")
             }
-            Section {
-                TextField("http://192.168.1.10:8080", text: $serverURL)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            } header: {
-                Text("Свой сервер (необязательно)")
-            } footer: {
-                Text("Позже: синхронизация с Mac и автообновление через твой сервер.")
-            }
+            ServerSyncSection()
             Section("Данные") {
                 if let archive = try? makeArchive() {
                     ShareLink(item: archive, preview: SharePreview("Архив расписаний Omnia")) {

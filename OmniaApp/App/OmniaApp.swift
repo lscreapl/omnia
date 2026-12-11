@@ -33,6 +33,7 @@ struct OmniaApp: App {
             if phase == .background || phase == .active {
                 app.schedule.refreshWidgets()
             }
+            if phase == .background { ServerSync.autoSendIfNeeded(context: container.mainContext) }
         }
     }
 }
