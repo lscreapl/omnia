@@ -80,7 +80,8 @@ public enum DeparturePlanner {
 }
 
 extension TimeOfDay {
-    init(date: Date, calendar: Calendar) {
+    /// Wall-clock time of `date` in `calendar`'s time zone.
+    public init(date: Date, calendar: Calendar = .current) {
         let c = calendar.dateComponents([.hour, .minute], from: date)
         self.init(hour: c.hour ?? 0, minute: c.minute ?? 0)
     }
