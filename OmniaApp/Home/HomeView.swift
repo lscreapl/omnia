@@ -133,7 +133,7 @@ struct AttendancePromptCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("«\(lesson.subject.displayShort)» закончилась (\(lesson.time.description)). Отметить?")
+            Text("Пара «\(lesson.subject.displayShort)» (\(lesson.time.description)) закончилась. Отметить?")
                 .font(.subheadline)
             HStack(spacing: 8) {
                 ForEach([AttendanceStatus.present, .late, .absent, .excused], id: \.self) { status in

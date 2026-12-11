@@ -44,10 +44,18 @@ struct TasksView: View {
                     Text("Можно писать как говоришь: «решить №5 по физике», «эссе к пятнице».")
                 }
             }
-            Section("Открытые") {
-                if open.isEmpty { Text("Всё сделано").foregroundStyle(.secondary) }
-                ForEach(open) { TaskRow(task: $0) }
-                    .onDelete { $0.map { open[$0] }.forEach(context.delete); try? context.save() }
+            if open.isEmpty {
+                Section { Text("Всё сделано").foregroundStyle(.secondary) }
+            }
+            let today = LocalDay.today()
+            let lessonDays = linkedLessonDays(today: today)
+            ForEach(TaskGroup.group(open, today: today) { t in t.occurrenceID.flatMap { lessonDays[$0] } ?? t.due }, id: \.0) { group, items in
+                Section {
+                    ForEach(items) { TaskRow(task: $0) }
+                        .onDelete { $0.map { items[$0] }.forEach(context.delete); try? context.save(); schedule.refreshWidgets() }
+                } header: {
+                    Text(group.titleRu).foregroundStyle(group == .overdue ? Color.red : Color.secondary)
+                }
             }
             if !done.isEmpty {
                 Section(isExpanded: $showDone) {
@@ -59,6 +67,17 @@ struct TasksView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Задачи")
+    }
+
+    /// Current day of every linked lesson (follows moves), resolved once for the whole list.
+    private func linkedLessonDays(today: LocalDay) -> [UUID: LocalDay] {
+        let ids = Set(open.compactMap(\.occurrenceID))
+        guard !ids.isEmpty else { return [:] }
+        var days: [UUID: LocalDay] = [:]
+        for l in schedule.lessons(from: today.adding(days: -60), through: today.adding(days: 90)) where ids.contains(l.id) {
+            days[l.id] = l.day
+        }
+        return days
     }
 
     private func add() {
@@ -91,13 +110,16 @@ struct TaskRow: View {
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone)
-                if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
+                if let cd = captionAndDay {
+                    Text(cd.0).font(.caption)
+                        .foregroundStyle(!task.isDone && (cd.1.map { $0 < LocalDay.today() } ?? false) ? Color.red : Color.secondary)
+                }
             }
         }
     }
 
     /// "Китайский · Чт 12.12" — follows the lesson if it was moved.
-    private var caption: String? {
+    private var captionAndDay: (String, LocalDay?)? {
         var parts: [String] = []
         var day = task.due
         if let occ = task.occurrenceID, let due = task.due, let lesson = schedule.lesson(id: occ, around: due) {
@@ -107,6 +129,6 @@ struct TaskRow: View {
             parts.append(s.displayShort)
         }
         if let day { parts.append("\(day.weekday.shortRu) \(day.day).\(String(format: "%02d", day.month))") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : (parts.joined(separator: " · "), day)
     }
 }

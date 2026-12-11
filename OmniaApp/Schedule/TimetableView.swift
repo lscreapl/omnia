@@ -151,6 +151,7 @@ struct DayColumn: View {
     var onTap: (ResolvedLesson) -> Void
 
     @Environment(ScheduleModel.self) private var schedule
+    @Environment(AppModel.self) private var app
     @State private var isTargeted = false
 
     private var isToday: Bool { day == LocalDay.today() }
@@ -207,9 +208,20 @@ struct DayColumn: View {
 
     private var header: some View {
         VStack(spacing: 1) {
-            Text(day.weekday.shortRu)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(isToday ? Color.accentColor : .secondary)
+            HStack(spacing: 2) {
+                Text(day.weekday.shortRu)
+                    .foregroundStyle(isToday ? Color.accentColor : .secondary)
+                if let w = weather {
+                    Image(systemName: w.code.symbol())
+                        .symbolRenderingMode(.multicolor)
+                    if !compact {
+                        Text(WeatherFormat.temperature(w.temperatureMax)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             Text("\(day.day)")
                 .font(compact ? .footnote.weight(.semibold) : .callout.weight(.semibold))
                 .foregroundStyle(isToday ? Color.white : Color.primary)
@@ -217,6 +229,12 @@ struct DayColumn: View {
                 .background(isToday ? Color.accentColor : .clear, in: Capsule())
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Daily forecast for this column's day, when the weather module is on and the forecast reaches it.
+    private var weather: DailyWeather? {
+        guard app.modules.isEnabled(.weather) else { return nil }
+        return WeatherModel.shared.forecast?.daily.first { $0.day == day }
     }
 
     private func nearestSlot(atY y: CGFloat) -> BellSlot? {

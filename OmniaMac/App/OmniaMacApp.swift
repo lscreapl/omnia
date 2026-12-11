@@ -54,6 +54,7 @@ struct MainView: View {
     @Environment(ArchiveModel.self) private var model
     @SceneStorage("section") private var section: SidebarItem = .schedule
     @State private var importing = false
+    @State private var query = ""
 
     var body: some View {
         NavigationSplitView {
@@ -65,7 +66,9 @@ struct MainView: View {
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
             .safeAreaInset(edge: .bottom) { SyncStatusView().padding(10) }
         } detail: {
-            if let archive = model.archive {
+            if let archive = model.archive, !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                MacSearchView(archive: archive, query: query)
+            } else if let archive = model.archive {
                 switch section {
                 case .schedule: ScheduleWeekView(archive: archive)
                 case .tasks: TasksListView(archive: archive)
@@ -76,6 +79,7 @@ struct MainView: View {
                 EmptyArchiveView(importing: $importing)
             }
         }
+        .searchable(text: $query, prompt: "Поиск")
         .toolbar {
             ToolbarItem {
                 Button("Открыть архив…", systemImage: "doc") { importing = true }
