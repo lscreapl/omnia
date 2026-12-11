@@ -33,6 +33,7 @@ final class ScheduleModel {
         repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled)
         WidgetCenter.shared.reloadAllTimelines()
         ReminderScheduler.shared.refresh(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: ReminderPlanner.lessonHorizonDays)) : [], context: repository.context)
+        WeatherModel.shared.update(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: 8)) : [])
     }
 
     private func perform(_ body: () throws -> Void) {
