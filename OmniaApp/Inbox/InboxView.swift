@@ -25,8 +25,25 @@ struct InboxView: View {
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.text)
-                        Text(item.createdAt, format: .dateTime.day().month().hour().minute())
-                            .font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            Text(item.createdAt, format: .dateTime.day().month().hour().minute())
+                                .font(.caption).foregroundStyle(.secondary)
+                            // Looks like a task (a date or a subject is mentioned): one tap to move it.
+                            let plan = TaskCreation.plan(item.text, schedule: schedule)
+                            if let summary = plan.summary {
+                                Spacer(minLength: 0)
+                                Button {
+                                    item.isArchived = true
+                                    TaskCreation.create(plan, schedule: schedule, context: context)
+                                } label: {
+                                    Label("В задачи · \(summary)", systemImage: "checklist")
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                            }
+                        }
                     }
                     .swipeActions(edge: .leading) {
                         Button("В задачи", systemImage: "checklist") {

@@ -32,6 +32,11 @@ struct SettingsView: View {
                         Label("Экспорт расписаний", systemImage: "square.and.arrow.up")
                     }
                 }
+                if let ics = makeICS() {
+                    ShareLink(item: ics, preview: SharePreview("Пары в календарь")) {
+                        Label("Пары в Календарь (.ics)", systemImage: "calendar.badge.plus")
+                    }
+                }
                 LabeledContent("Виджеты", value: AppGroup.isShared ? "Подключены" : "Нет App Group")
             }
             Section {
@@ -40,6 +45,19 @@ struct SettingsView: View {
         }
         .navigationTitle("Настройки")
         .sheet(isPresented: $showModules) { ModulesSettingsView() }
+    }
+
+    /// The active timetable's lessons from today to the end of the semester (or 4 months) as an .ics file.
+    private func makeICS() -> URL? {
+        guard let tt = schedule.active else { return nil }
+        let today = LocalDay.today()
+        let end = tt.mode.semester.map { max($0.end, today) } ?? today.adding(days: 120)
+        let lessons = schedule.lessons(from: today, through: min(end, today.adding(days: 200)))
+        guard !lessons.isEmpty else { return nil }
+        let text = ICSExporter.make(lessons: lessons, calendarName: "Omnia · \(tt.name)")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Omnia.ics")
+        do { try text.write(to: url, atomically: true, encoding: .utf8) } catch { return nil }
+        return url
     }
 
     /// All timetables in the import format, one JSON array. Re-importable one by one.
