@@ -1,34 +1,47 @@
 import SwiftUI
+import SwiftData
+import OmniaData
 import OmniaDomain
 
-/// Two-column grid of enabled mini-apps.
+/// Two-column grid of enabled mini-apps, with a cross-module "today" summary on top.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(ScheduleModel.self) private var schedule
+    @Query(filter: #Predicate<TaskRecord> { !$0.isDone }) private var openTasks: [TaskRecord]
+    @Query(filter: #Predicate<InboxRecord> { !$0.isArchived }) private var inbox: [InboxRecord]
     @State private var showModules = false
+    private let weather = WeatherModel.shared
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if app.modules.isEnabled(.schedule) {
-                    NextLessonCard()
-                }
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(app.modules.enabled) { module in
-                        NavigationLink(value: module) {
-                            ModuleTile(module: module)
+        TimelineView(.everyMinute) { context in
+            let digest = makeDigest(now: context.date)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if app.modules.isEnabled(.schedule) {
+                        NextLessonCard(digest: digest, weather: departureWarning(for: digest, now: context.date))
+                    }
+                    if app.modules.isEnabled(.tasks),
+                       digest.urgent.contains(where: { e in !digest.homeworkForNext.contains { $0.id == e.id } }) {
+                        UrgentTasksCard(digest: digest, today: LocalDay(date: context.date), tasks: openTasks)
+                    }
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(app.modules.enabled) { module in
+                            NavigationLink(value: module) {
+                                ModuleTile(module: module, caption: caption(for: module, digest: digest, now: context.date))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                    }
+                    if app.modules.enabled.isEmpty {
+                        ContentUnavailableView("Все модули выключены", systemImage: "square.grid.2x2",
+                                               description: Text("Включи нужные в разделе «Модули»."))
                     }
                 }
-                if app.modules.enabled.isEmpty {
-                    ContentUnavailableView("Все модули выключены", systemImage: "square.grid.2x2",
-                                           description: Text("Включи нужные в разделе «Модули»."))
-                }
+                .padding()
+                .animation(.default, value: digest)
             }
-            .padding()
         }
         .navigationTitle("Omnia")
         .toolbar {
@@ -49,10 +62,111 @@ struct HomeView: View {
             ModulesSettingsView()
         }
     }
+
+    private func makeDigest(now: Date) -> TodayDigest {
+        let today = LocalDay(date: now)
+        let lessons = app.modules.isEnabled(.schedule) ? schedule.lessons(from: today, through: today.adding(days: 14)) : []
+        let items = openTasks.map { HomeworkItem(id: $0.id, title: $0.title, dueDay: $0.due, occurrenceID: $0.occurrenceID) }
+        var subjects: [UUID: UUID] = [:]
+        for t in openTasks { if let s = t.subjectID { subjects[t.id] = s } }
+        return TodayDigest.make(today: today, now: TimeOfDay(date: now), lessonsAhead: lessons, openTasks: items,
+                                subjectOf: subjects, lookup: { schedule.lesson(id: $0, around: $1) })
+    }
+
+    /// Rain/snow/cold warning when the user leaves for the next lesson's day.
+    private func departureWarning(for digest: TodayDigest, now: Date) -> DepartureWeather? {
+        guard app.modules.isEnabled(.weather), let next = digest.nextLesson,
+              let w = weather.departureWeather(now: now), w.isWarning, w.departure.day == next.day else { return nil }
+        return w
+    }
+
+    private func caption(for module: AppModule, digest: TodayDigest, now: Date) -> String? {
+        switch module {
+        case .schedule:
+            let today = LocalDay(date: now)
+            let left = schedule.lessons(from: today, through: today)
+                .filter { $0.occurrence.status == .scheduled && $0.time.end > TimeOfDay(date: now) }.count
+            return left == 0 ? "Сегодня пар больше нет" : "Сегодня ещё \(RussianPlural.count(left, "пара", "пары", "пар"))"
+        case .tasks:
+            return digest.tasksCaption
+        case .inbox:
+            return inbox.isEmpty ? nil : RussianPlural.count(inbox.count, "заметка", "заметки", "заметок") + " разобрать"
+        case .weather:
+            guard let c = weather.forecast?.current else { return nil }
+            return "\(WeatherFormat.temperature(c.temperature)) · \(c.code.titleRu)"
+        case .voice:
+            return nil
+        }
+    }
+}
+
+/// Overdue and due-today tasks, checkable right from the home screen.
+struct UrgentTasksCard: View {
+    let digest: TodayDigest
+    let today: LocalDay
+    let tasks: [TaskRecord]
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        // Homework for the next lesson is already listed on the lesson card above.
+        let skip = Set(digest.homeworkForNext.map(\.id))
+        let all = digest.urgent.filter { !skip.contains($0.id) }
+        let shown = all.prefix(4)
+        NavigationLink(value: AppModule.tasks) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("На сегодня").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(shown) { entry in
+                    HStack(spacing: 10) {
+                        Button {
+                            complete(entry.id)
+                        } label: {
+                            Image(systemName: "circle").font(.title3).foregroundStyle(.tint)
+                        }
+                        .buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.task.title).lineLimit(2)
+                            if let detail = detail(entry) {
+                                Text(detail).font(.caption)
+                                    .foregroundStyle(entry.due.map { $0 < today } == true ? Color.red : Color.secondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                if all.count > shown.count {
+                    Text("и ещё \(all.count - shown.count)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func detail(_ e: TodayDigest.Entry) -> String? {
+        var parts: [String] = []
+        if let l = e.lesson { parts.append(l.subject.displayShort) }
+        if let due = e.due, due < today {
+            let n = LocalDay.days(from: due, to: today)
+            parts.append(n == 1 ? "просрочено со вчера" : "просрочено на \(RussianPlural.count(n, "день", "дня", "дней"))")
+        } else if let l = e.lesson {
+            parts.append("к \(l.slot.number) паре")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func complete(_ id: UUID) {
+        guard let t = tasks.first(where: { $0.id == id }) else { return }
+        t.isDone = true
+        t.completedAt = Date()
+        try? context.save()
+    }
 }
 
 struct ModuleTile: View {
     let module: AppModule
+    var caption: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -62,9 +176,10 @@ struct ModuleTile: View {
             Spacer(minLength: 0)
             Text(module.titleRu)
                 .font(.headline)
-            Text(module.subtitleRu)
+            Text(caption ?? module.subtitleRu)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
@@ -74,24 +189,24 @@ struct ModuleTile: View {
     }
 }
 
-/// "Сейчас / Дальше" strip on top of the home screen.
+/// "Сейчас / Дальше" strip on top of the home screen, with homework for that lesson
+/// and a weather warning for the way there.
 struct NextLessonCard: View {
-    @Environment(ScheduleModel.self) private var schedule
+    let digest: TodayDigest
+    var weather: DepartureWeather?
 
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            let today = LocalDay(date: context.date)
-            let now = TimeOfDay(minutes: Calendar.current.component(.hour, from: context.date) * 60
-                                + Calendar.current.component(.minute, from: context.date))
-            let next = schedule.upcoming(from: today, time: now, limit: 2)
-            if let first = next.first {
-                NavigationLink(value: AppModule.schedule) {
+        let now = Date()
+        let today = LocalDay(date: now)
+        if let first = digest.nextLesson {
+            NavigationLink(value: AppModule.schedule) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(Color(hex: first.subject.colorHex))
                             .frame(width: 5)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(first.day == today && first.time.contains(now) ? "Сейчас" : label(for: first.day, today: today))
+                            Text(first.day == today && first.time.contains(TimeOfDay(date: now)) ? "Сейчас" : label(for: first.day, today: today))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Text(first.subject.name).font(.headline)
@@ -102,11 +217,29 @@ struct NextLessonCard: View {
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                     }
-                    .padding(14)
-                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .fixedSize(horizontal: false, vertical: true)
+                    if !digest.homeworkForNext.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(digest.homeworkForNext.prefix(3)) { e in
+                                Label(e.task.title, systemImage: "book.closed")
+                                    .font(.subheadline)
+                                    .lineLimit(2)
+                            }
+                        }
+                        .padding(.leading, 17)
+                    }
+                    if let weather {
+                        Label("Выход в \(weather.departure.leaveTime.description). \(weather.adviceRu)",
+                              systemImage: weather.hazards.first?.symbol ?? "cloud")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                            .padding(.leading, 17)
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(14)
+                .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
+            .buttonStyle(.plain)
         }
     }
 

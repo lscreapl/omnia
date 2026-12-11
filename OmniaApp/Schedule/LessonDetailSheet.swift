@@ -95,6 +95,22 @@ struct LessonDetailSheet: View {
                 }
             }
 
+            let recordings = linkedRecordings(lesson)
+            if !recordings.isEmpty {
+                Section("Записи") {
+                    ForEach(recordings) { rec in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(rec.title)
+                            Text(Duration.seconds(rec.duration).formatted(.time(pattern: .minuteSecond)) + " · " + rec.state.titleRu)
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let t = rec.summary ?? rec.transcript {
+                                Text(t).font(.caption).lineLimit(4)
+                            }
+                        }
+                    }
+                }
+            }
+
             Section {
                 DisclosureGroup("Перенести", isExpanded: $showMove) {
                     DatePicker("День", selection: $moveDate, displayedComponents: .date)
@@ -141,6 +157,17 @@ struct LessonDetailSheet: View {
     private func linkedTasks(_ id: UUID) -> [TaskRecord] {
         let d = FetchDescriptor<TaskRecord>(predicate: #Predicate { $0.occurrenceID == id }, sortBy: [SortDescriptor(\.createdAt)])
         return (try? context.fetch(d)) ?? []
+    }
+
+    /// Voice recordings made during this lesson (matched by time).
+    private func linkedRecordings(_ lesson: ResolvedLesson) -> [RecordingRecord] {
+        guard let start = lesson.day.date(at: lesson.time.start), let end = lesson.day.date(at: lesson.time.end) else { return [] }
+        let from = start.addingTimeInterval(-3 * 3600), to = end.addingTimeInterval(4 * 3600)
+        let d = FetchDescriptor<RecordingRecord>(predicate: #Predicate { $0.createdAt >= from && $0.createdAt <= to },
+                                                 sortBy: [SortDescriptor(\.createdAt)])
+        return ((try? context.fetch(d)) ?? []).filter {
+            LectureMatcher.matches(start: $0.createdAt.addingTimeInterval(-$0.duration), end: $0.createdAt, lesson: lesson)
+        }
     }
 
     private func addHomework(_ lesson: ResolvedLesson) {

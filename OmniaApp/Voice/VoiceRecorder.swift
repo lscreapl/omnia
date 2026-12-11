@@ -4,6 +4,7 @@ import Observation
 import UIKit
 import SwiftData
 import OmniaData
+import OmniaDomain
 import OmniaServices
 
 /// Records AAC mono to a local file first; transcription is a separate, retryable job.
@@ -63,7 +64,7 @@ final class VoiceRecorder: NSObject {
 
     /// Stops and stores the recording + a transcription job. Returns the new record id.
     @discardableResult
-    func stop(context: ModelContext, folder: String) -> UUID? {
+    func stop(context: ModelContext, folder: String, lessons: [ResolvedLesson] = []) -> UUID? {
         guard let r = recorder, let id = currentID else { return nil }
         let duration = r.currentTime
         r.stop()
@@ -75,7 +76,15 @@ final class VoiceRecorder: NSObject {
         level = 0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
 
-        let title = Date().formatted(.dateTime.day().month().hour().minute())
+        // A recording made during a lesson is named after it and goes to "Лекции".
+        let end = Date()
+        var title = end.formatted(.dateTime.day().month().hour().minute())
+        var folder = folder
+        if let lesson = LectureMatcher.lesson(start: end.addingTimeInterval(-duration), end: end, in: lessons) {
+            let existing = Set(((try? context.fetch(FetchDescriptor<RecordingRecord>())) ?? []).map(\.title))
+            title = LectureMatcher.title(for: lesson, existing: existing)
+            if folder == "Общее" { folder = "Лекции" }
+        }
         let record = RecordingRecord(id: id, title: title, fileName: RecordingFiles.newFileName(id: id), folder: folder, duration: duration)
         context.insert(record)
         context.insert(JobRecord(kind: .transcribe, targetID: id))

@@ -11,15 +11,37 @@ struct TasksView: View {
     @Query(filter: #Predicate<TaskRecord> { $0.isDone }, sort: \TaskRecord.completedAt, order: .reverse) private var done: [TaskRecord]
     @State private var newTitle = ""
     @State private var showDone = false
+    /// When set, a new task becomes homework for the next lesson of this subject.
+    @State private var linkSubjectID: UUID?
 
     var body: some View {
         List {
             Section {
                 HStack {
-                    TextField("Новая задача", text: $newTitle).onSubmit(add)
+                    TextField(linkSubjectID == nil ? "Новая задача" : "Домашка к следующей паре", text: $newTitle).onSubmit(add)
+                    if let subjects = schedule.active?.subjects, !subjects.isEmpty {
+                        Menu {
+                            Picker("Предмет", selection: $linkSubjectID) {
+                                Text("Без предмета").tag(UUID?.none)
+                                ForEach(subjects) { s in
+                                    Text(s.name).tag(Optional(s.id))
+                                }
+                            }
+                        } label: {
+                            Image(systemName: linkSubjectID == nil ? "book.closed" : "book.closed.fill")
+                        }
+                        .accessibilityLabel("Привязать к паре")
+                    }
                     Button("Добавить", systemImage: "plus.circle.fill", action: add)
                         .labelStyle(.iconOnly)
                         .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } footer: {
+                let typed = newTitle.trimmingCharacters(in: .whitespaces)
+                if !typed.isEmpty, let summary = TaskCreation.plan(typed, schedule: schedule, forcedSubjectID: linkSubjectID).summary {
+                    Label(summary, systemImage: "calendar.badge.clock")
+                } else if typed.isEmpty {
+                    Text("Можно писать как говоришь: «решить №5 по физике», «эссе к пятнице».")
                 }
             }
             Section("Открытые") {
@@ -42,9 +64,10 @@ struct TasksView: View {
     private func add() {
         let t = newTitle.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
-        context.insert(TaskRecord(title: t))
-        try? context.save()
+        TaskCreation.create(TaskCreation.plan(t, schedule: schedule, forcedSubjectID: linkSubjectID),
+                            schedule: schedule, context: context)
         newTitle = ""
+        linkSubjectID = nil
     }
 }
 
