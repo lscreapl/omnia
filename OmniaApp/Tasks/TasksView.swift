@@ -110,9 +110,9 @@ struct TaskRow: View {
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone)
-                if let (text, day) = captionAndDay {
-                    Text(text).font(.caption)
-                        .foregroundStyle(!task.isDone && (day.map { $0 < LocalDay.today() } ?? false) ? Color.red : Color.secondary)
+                if let cd = captionAndDay {
+                    Text(cd.0).font(.caption)
+                        .foregroundStyle(!task.isDone && (cd.1.map { $0 < LocalDay.today() } ?? false) ? Color.red : Color.secondary)
                 }
             }
         }
