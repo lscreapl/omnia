@@ -54,6 +54,11 @@ struct LessonDetailSheet: View {
                 }
                 TextField("Аудитория", text: $room)
                     .onSubmit { schedule.update(lesson, room: room, note: lesson.occurrence.note) }
+                NavigationLink {
+                    SubjectDetailView(subjectID: lesson.subject.id)
+                } label: {
+                    Label("Всё по предмету", systemImage: "square.stack")
+                }
             }
 
             Section("Посещаемость") {

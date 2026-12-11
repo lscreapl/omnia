@@ -26,7 +26,9 @@ struct SearchResultsView: View {
             if !subjects.isEmpty {
                 Section("Предметы") {
                     ForEach(subjects) { s in
-                        NavigationLink(value: AppModule.schedule) {
+                        NavigationLink {
+                            SubjectDetailView(subjectID: s.id)
+                        } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.name)
                                 if let next = schedule.nextLesson(subjectID: s.id) {
