@@ -53,6 +53,10 @@ struct SubjectDetailView: View {
                         Text("\(Int((rate * 100).rounded()))% · пропусков \(stats.absent)")
                             .foregroundStyle(rate < 0.7 ? Color.red : Color.secondary)
                     }
+                    if let hint = stats.marginHint() {
+                        Text(hint).font(.caption)
+                            .foregroundStyle(stats.absencesLeft() == nil ? Color.red : Color.secondary)
+                    }
                 }
             }
 

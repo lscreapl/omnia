@@ -113,8 +113,11 @@ struct HomeView: View {
         let review = WeekReview.make(
             today: today, pastLessons: past, marks: schedule.marks, upcomingLessons: ahead,
             completedAt: useTasks ? doneTasks.compactMap { $0.completedAt.map { LocalDay(date: $0) } } : [],
-            openDue: useTasks ? openTasks.compactMap(\.due) : [])
-        return review.tasksDone + review.attended + review.missed + review.nextWeekLessons + review.nextWeekDue > 0 ? review : nil
+            openDue: useTasks ? openTasks.compactMap(\.due) : [],
+            atRisk: useSchedule ? schedule.attendanceStats(through: today)
+                .filter { $0.absencesLeft() == nil && $0.rate != nil }
+                .compactMap { schedule.active?.subject(id: $0.subjectID)?.displayShort } : [])
+        return review.tasksDone + review.attended + review.missed + review.nextWeekLessons + review.nextWeekDue + review.atRisk.count > 0 ? review : nil
     }
 
     /// The latest lesson that ended today and has no attendance mark yet.

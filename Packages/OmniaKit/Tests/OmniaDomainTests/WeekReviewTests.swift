@@ -12,7 +12,7 @@ import Testing
         var marks: [UUID: AttendanceStatus] = [:]
         for (i, l) in past.enumerated() { marks[l.id] = i == 0 ? .absent : .present }
         let r = WeekReview.make(today: sat, pastLessons: past, marks: marks, upcomingLessons: upcoming,
-                                completedAt: [sat, mon, mon.adding(days: -10)], openDue: [mon.adding(days: 8), mon.adding(days: 30)])
+                                completedAt: [sat, mon, mon.adding(days: -10)], openDue: [mon.adding(days: 8), mon.adding(days: 30)], atRisk: ["Физика"])
         #expect(r.nextWeekStart == mon.adding(days: 7))
         #expect(r.tasksDone == 2)
         #expect(r.missed == 1)
@@ -20,6 +20,7 @@ import Testing
         #expect(r.nextWeekDue == 1)
         #expect(r.nextWeekLessons > 0)
         #expect(r.lines.first == "Сделано за неделю: 2 задачи")
+        #expect(r.lines.last == "Посещаемость ниже 70%: Физика")
         #expect(WeekReview.isShown(on: sat))
         #expect(!WeekReview.isShown(on: mon.adding(days: 2)))
     }

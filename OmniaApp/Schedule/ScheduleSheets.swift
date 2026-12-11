@@ -194,6 +194,10 @@ struct AttendanceStatsView: View {
                         }
                         Text("Был \(s.present + s.late) · не был \(s.absent) · уваж. \(s.excused) · без отметки \(s.unmarked)")
                             .font(.caption).foregroundStyle(.secondary)
+                        if let hint = s.marginHint() {
+                            Text(hint).font(.caption)
+                                .foregroundStyle(s.absencesLeft() == nil ? Color.red : Color.secondary)
+                        }
                     }
                 }
             }
