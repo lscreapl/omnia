@@ -11,8 +11,12 @@ struct QuickAddSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ScheduleModel.self) private var schedule
     @State private var text = ""
-    @State var kind: Kind = .task
+    @State private var kind: Kind
     @FocusState private var focused: Bool
+
+    init(kind: Kind = .task) {
+        _kind = State(initialValue: kind)
+    }
 
     var body: some View {
         NavigationStack {
