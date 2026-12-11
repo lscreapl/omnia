@@ -116,6 +116,51 @@ struct TaskRow: View {
                 }
             }
         }
+        .swipeActions(edge: .leading) {
+            if !task.isDone {
+                Button("Завтра", systemImage: "arrow.turn.up.right") { reschedule(to: LocalDay.today().adding(days: 1)) }
+                    .tint(.orange)
+            }
+        }
+        .contextMenu {
+            if !task.isDone {
+                Section("Срок") {
+                    Button("Сегодня", systemImage: "sun.max") { reschedule(to: LocalDay.today()) }
+                    Button("Завтра", systemImage: "arrow.turn.up.right") { reschedule(to: LocalDay.today().adding(days: 1)) }
+                    if let next = nextLesson {
+                        Button("К следующей паре (\(next.day.weekday.shortRu))", systemImage: "graduationcap") { link(to: next) }
+                    }
+                    Button("Через неделю", systemImage: "calendar") { reschedule(to: LocalDay.today().adding(days: 7)) }
+                    if task.due != nil || task.occurrenceID != nil {
+                        Button("Без срока", systemImage: "calendar.badge.minus") { reschedule(to: nil) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The subject's next lesson after now (if the task has a subject and it isn't already linked to it).
+    private var nextLesson: ResolvedLesson? {
+        guard let sid = task.subjectID, let l = schedule.nextLesson(subjectID: sid) else { return nil }
+        return l.id == task.occurrenceID ? nil : l
+    }
+
+    private func reschedule(to day: LocalDay?) {
+        task.occurrenceID = nil
+        task.due = day
+        save()
+    }
+
+    private func link(to lesson: ResolvedLesson) {
+        schedule.pin(lesson)
+        task.occurrenceID = lesson.id
+        task.due = lesson.day
+        save()
+    }
+
+    private func save() {
+        try? context.save()
+        schedule.refreshWidgets()
     }
 
     /// "Китайский · Чт 12.12" — follows the lesson if it was moved.
