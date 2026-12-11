@@ -10,11 +10,41 @@ struct HomeView: View {
     @Query(filter: #Predicate<TaskRecord> { !$0.isDone }) private var openTasks: [TaskRecord]
     @Query(filter: #Predicate<InboxRecord> { !$0.isArchived }) private var inbox: [InboxRecord]
     @State private var showModules = false
+    @State private var query = ""
     private let weather = WeatherModel.shared
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
+        Group {
+            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                dashboard
+            } else {
+                SearchResultsView(query: query)
+            }
+        }
+        .searchable(text: $query, prompt: "Задачи, заметки, записи, предметы")
+        .navigationTitle("Omnia")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
+                    NavigationLink {
+                        SettingsView()
+                    } label: {
+                        Label("Настройки", systemImage: "gearshape")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+        .sheet(isPresented: $showModules) {
+            ModulesSettingsView()
+        }
+    }
+
+    private var dashboard: some View {
         TimelineView(.everyMinute) { context in
             let digest = makeDigest(now: context.date)
             ScrollView {
@@ -45,24 +75,6 @@ struct HomeView: View {
                 .padding()
                 .animation(.default, value: digest)
             }
-        }
-        .navigationTitle("Omnia")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
-                    NavigationLink {
-                        SettingsView()
-                    } label: {
-                        Label("Настройки", systemImage: "gearshape")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-            }
-        }
-        .sheet(isPresented: $showModules) {
-            ModulesSettingsView()
         }
     }
 
