@@ -9,6 +9,7 @@ struct HomeView: View {
     @Environment(ScheduleModel.self) private var schedule
     @Query(filter: #Predicate<TaskRecord> { !$0.isDone }) private var openTasks: [TaskRecord]
     @Query(filter: #Predicate<InboxRecord> { !$0.isArchived }) private var inbox: [InboxRecord]
+    @Query(filter: #Predicate<TaskRecord> { $0.isDone }) private var doneTasks: [TaskRecord]
     @State private var showModules = false
     @State private var query = ""
     @State private var showQuickAdd = false
@@ -68,6 +69,9 @@ struct HomeView: View {
                        digest.urgent.contains(where: { e in !digest.homeworkForNext.contains { $0.id == e.id } }) {
                         UrgentTasksCard(digest: digest, today: LocalDay(date: context.date), tasks: openTasks)
                     }
+                    if let review = weekReview(now: context.date) {
+                        WeekReviewCard(review: review)
+                    }
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(app.modules.enabled) { module in
                             NavigationLink(value: module) {
@@ -95,6 +99,22 @@ struct HomeView: View {
         for t in openTasks { if let s = t.subjectID { subjects[t.id] = s } }
         return TodayDigest.make(today: today, now: TimeOfDay(date: now), lessonsAhead: lessons, openTasks: items,
                                 subjectOf: subjects, lookup: { schedule.lesson(id: $0, around: $1) })
+    }
+
+    /// Weekend look back at the past week and ahead at the next one.
+    private func weekReview(now: Date) -> WeekReview? {
+        let today = LocalDay(date: now)
+        guard WeekReview.isShown(on: today),
+              app.modules.isEnabled(.schedule) || app.modules.isEnabled(.tasks) else { return nil }
+        let useSchedule = app.modules.isEnabled(.schedule)
+        let past = useSchedule ? schedule.lessons(from: today.adding(days: -6), through: today) : []
+        let ahead = useSchedule ? schedule.lessons(from: today, through: today.adding(days: 9)) : []
+        let useTasks = app.modules.isEnabled(.tasks)
+        let review = WeekReview.make(
+            today: today, pastLessons: past, marks: schedule.marks, upcomingLessons: ahead,
+            completedAt: useTasks ? doneTasks.compactMap { $0.completedAt.map { LocalDay(date: $0) } } : [],
+            openDue: useTasks ? openTasks.compactMap(\.due) : [])
+        return review.tasksDone + review.attended + review.missed + review.nextWeekLessons + review.nextWeekDue > 0 ? review : nil
     }
 
     /// The latest lesson that ended today and has no attendance mark yet.
@@ -335,5 +355,23 @@ struct NextLessonCard: View {
         case 1: "Завтра"
         default: "\(day.weekday.fullRu), \(day.day).\(String(format: "%02d", day.month))"
         }
+    }
+}
+
+/// Calm weekend summary: what got done and what the coming week holds.
+struct WeekReviewCard: View {
+    let review: WeekReview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Итоги недели", systemImage: "calendar.badge.checkmark")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(review.lines, id: \.self) { line in
+                Text(line).font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
