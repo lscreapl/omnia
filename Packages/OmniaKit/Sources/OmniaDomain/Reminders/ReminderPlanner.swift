@@ -14,22 +14,42 @@ public struct ReminderSettings: Codable, Hashable, Sendable {
     public var homeworkDaysBefore: Int
     /// Wall-clock time of the homework reminder.
     public var homeworkTime: TimeOfDay
+    /// Morning overview of the day: lessons, homework and tasks due.
+    public var morningEnabled: Bool
+    public var morningTime: TimeOfDay
 
     public init(
         lessonsEnabled: Bool = false,
         minutesBefore: Int = 10,
         homeworkEnabled: Bool = false,
         homeworkDaysBefore: Int = 1,
-        homeworkTime: TimeOfDay = TimeOfDay(hour: 19)
+        homeworkTime: TimeOfDay = TimeOfDay(hour: 19),
+        morningEnabled: Bool = false,
+        morningTime: TimeOfDay = TimeOfDay(hour: 7, minute: 30)
     ) {
         self.lessonsEnabled = lessonsEnabled
         self.minutesBefore = minutesBefore
         self.homeworkEnabled = homeworkEnabled
         self.homeworkDaysBefore = homeworkDaysBefore
         self.homeworkTime = homeworkTime
+        self.morningEnabled = morningEnabled
+        self.morningTime = morningTime
     }
 
-    public var isAnyEnabled: Bool { lessonsEnabled || homeworkEnabled }
+    // Settings saved by older versions lack newer keys: fall back to defaults instead of failing.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = ReminderSettings()
+        lessonsEnabled = try c.decodeIfPresent(Bool.self, forKey: .lessonsEnabled) ?? d.lessonsEnabled
+        minutesBefore = try c.decodeIfPresent(Int.self, forKey: .minutesBefore) ?? d.minutesBefore
+        homeworkEnabled = try c.decodeIfPresent(Bool.self, forKey: .homeworkEnabled) ?? d.homeworkEnabled
+        homeworkDaysBefore = try c.decodeIfPresent(Int.self, forKey: .homeworkDaysBefore) ?? d.homeworkDaysBefore
+        homeworkTime = try c.decodeIfPresent(TimeOfDay.self, forKey: .homeworkTime) ?? d.homeworkTime
+        morningEnabled = try c.decodeIfPresent(Bool.self, forKey: .morningEnabled) ?? d.morningEnabled
+        morningTime = try c.decodeIfPresent(TimeOfDay.self, forKey: .morningTime) ?? d.morningTime
+    }
+
+    public var isAnyEnabled: Bool { lessonsEnabled || homeworkEnabled || morningEnabled }
 
     public static let minuteChoices = [0, 5, 10, 15, 20, 30, 45, 60, 90]
 }
@@ -52,7 +72,7 @@ public struct HomeworkItem: Hashable, Sendable {
 
 /// One local notification to schedule.
 public struct PlannedReminder: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable { case lesson, homework }
+    public enum Kind: String, Sendable { case lesson, homework, morning }
 
     /// Stable for identical content: changes whenever time or text changes,
     /// so the scheduler only touches what actually changed.
@@ -112,6 +132,11 @@ public enum ReminderPlanner {
             }
         }
 
+        if settings.morningEnabled {
+            result += morningReminders(lessons: lessons, homework: homework, byID: byID,
+                                       settings: settings, now: now, calendar: calendar)
+        }
+
         result.sort { ($0.fireDate, $0.id) < ($1.fireDate, $1.id) }
         return Array(result.prefix(max(0, min(budget, systemLimit))))
     }
@@ -158,6 +183,40 @@ public enum ReminderPlanner {
             id: makeID(kind: .homework, entity: h.id, fire: fire, content: title + body),
             kind: .homework, fireDate: fire, title: title, body: body, threadID: "omnia.homework"
         )
+    }
+
+    /// One overview per study day: "Сегодня 3 пары, с 10:40" / "Физика, Матан, Китайский · домашка: 2".
+    static func morningReminders(lessons: [ResolvedLesson], homework: [HomeworkItem], byID: [UUID: ResolvedLesson],
+                                 settings: ReminderSettings, now: Date, calendar: Calendar) -> [PlannedReminder] {
+        let scheduled = lessons.filter { $0.occurrence.status == .scheduled }
+        let byDay = Dictionary(grouping: scheduled, by: \.day)
+        var dueByDay: [LocalDay: Int] = [:]
+        for h in homework {
+            if let due = h.occurrenceID.flatMap({ byID[$0] })?.day ?? h.dueDay { dueByDay[due, default: 0] += 1 }
+        }
+        var result: [PlannedReminder] = []
+        for day in Set(byDay.keys).union(dueByDay.keys).sorted() {
+            guard let fire = day.date(at: settings.morningTime, calendar: calendar), fire > now else { continue }
+            let dayLessons = (byDay[day] ?? []).sorted { $0.time.start < $1.time.start }
+            let tasks = dueByDay[day] ?? 0
+            let title: String
+            var body: [String] = []
+            if let first = dayLessons.first {
+                title = "Сегодня \(RussianPlural.count(dayLessons.count, "пара", "пары", "пар")), с \(first.time.start)"
+                var names: [String] = []
+                for l in dayLessons where !names.contains(l.subject.displayShort) { names.append(l.subject.displayShort) }
+                body.append(names.joined(separator: ", "))
+                if dayLessons.contains(where: \.occurrence.isMoved) { body.append("есть переносы") }
+            } else {
+                title = "Сегодня пар нет"
+            }
+            if tasks > 0 { body.append("сдать: \(RussianPlural.count(tasks, "задание", "задания", "заданий"))") }
+            let text = body.joined(separator: " · ")
+            result.append(PlannedReminder(
+                id: makeID(kind: .morning, entity: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), fire: fire, content: title + text),
+                kind: .morning, fireDate: fire, title: title, body: text, threadID: "omnia.morning"))
+        }
+        return result
     }
 
     /// "Пн 14.09"
