@@ -1,0 +1,21 @@
+name: OmniaKit (Linux)
+
+on:
+  push:
+    paths: ["Packages/**", ".github/workflows/package.yml"]
+  pull_request:
+    paths: ["Packages/**"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: Packages/OmniaKit
+        run: swift build
+      - name: Test
+        working-directory: Packages/OmniaKit
+        run: swift test --parallel
