@@ -107,3 +107,13 @@ public enum RussianPlural {
         "\(n) \(word(n, one, few, many))"
     }
 }
+
+/// "через 25 мин", "через 1 ч 20 мин", "через 2 ч".
+public enum RelativeTimeRu {
+    public static func until(_ minutes: Int) -> String {
+        guard minutes > 0 else { return "сейчас" }
+        let h = minutes / 60, m = minutes % 60
+        if h == 0 { return "через \(m) мин" }
+        return m == 0 ? "через \(h) ч" : "через \(h) ч \(m) мин"
+    }
+}

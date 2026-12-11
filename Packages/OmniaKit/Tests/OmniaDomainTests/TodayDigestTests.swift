@@ -66,6 +66,13 @@ import Testing
         #expect(TodayDigest.make(today: today, now: TimeOfDay(hour: 9, minute: 0), lessonsAhead: [], openTasks: []).tasksCaption == nil)
     }
 
+    @Test func relativeTime() {
+        #expect(RelativeTimeRu.until(25) == "через 25 мин")
+        #expect(RelativeTimeRu.until(80) == "через 1 ч 20 мин")
+        #expect(RelativeTimeRu.until(120) == "через 2 ч")
+        #expect(RelativeTimeRu.until(0) == "сейчас")
+    }
+
     @Test func plural() {
         #expect(RussianPlural.count(1, "пара", "пары", "пар") == "1 пара")
         #expect(RussianPlural.count(3, "пара", "пары", "пар") == "3 пары")

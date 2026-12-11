@@ -264,7 +264,7 @@ struct NextLessonCard: View {
                             .fill(Color(hex: first.subject.colorHex))
                             .frame(width: 5)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(first.day == today && first.time.contains(TimeOfDay(date: now)) ? "Сейчас" : label(for: first.day, today: today))
+                            Text(headline(first, now: now, today: today))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Text(first.subject.name).font(.headline)
@@ -299,6 +299,19 @@ struct NextLessonCard: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    /// "Сейчас · ещё 40 мин", "Через 25 мин", or the day.
+    private func headline(_ l: ResolvedLesson, now: Date, today: LocalDay) -> String {
+        let t = TimeOfDay(date: now)
+        guard l.day == today else { return label(for: l.day, today: today) }
+        if l.time.contains(t) { return "Сейчас · ещё \(l.time.end.minutes - t.minutes) мин" }
+        let wait = l.time.start.minutes - t.minutes
+        if wait > 0 && wait <= 180 {
+            let s = RelativeTimeRu.until(wait)
+            return s.prefix(1).uppercased() + s.dropFirst()
+        }
+        return label(for: l.day, today: today)
     }
 
     private func label(for day: LocalDay, today: LocalDay) -> String {
