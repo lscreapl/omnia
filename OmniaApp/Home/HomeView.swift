@@ -22,6 +22,9 @@ struct HomeView: View {
                     if app.modules.isEnabled(.schedule) {
                         NextLessonCard(digest: digest, weather: departureWarning(for: digest, now: context.date))
                     }
+                    if app.modules.isEnabled(.schedule), let lesson = unmarkedLesson(now: context.date) {
+                        AttendancePromptCard(lesson: lesson)
+                    }
                     if app.modules.isEnabled(.tasks),
                        digest.urgent.contains(where: { e in !digest.homeworkForNext.contains { $0.id == e.id } }) {
                         UrgentTasksCard(digest: digest, today: LocalDay(date: context.date), tasks: openTasks)
@@ -73,6 +76,17 @@ struct HomeView: View {
                                 subjectOf: subjects, lookup: { schedule.lesson(id: $0, around: $1) })
     }
 
+    /// The latest lesson that ended today and has no attendance mark yet.
+    /// Only for people who track attendance at all (at least one mark exists).
+    private func unmarkedLesson(now: Date) -> ResolvedLesson? {
+        guard !schedule.marks.isEmpty else { return nil }
+        let today = LocalDay(date: now)
+        let t = TimeOfDay(date: now)
+        return schedule.lessons(from: today, through: today)
+            .filter { $0.occurrence.status == .scheduled && $0.time.end <= t && schedule.marks[$0.id] == nil }
+            .max { $0.time.end < $1.time.end }
+    }
+
     /// Rain/snow/cold warning when the user leaves for the next lesson's day.
     private func departureWarning(for digest: TodayDigest, now: Date) -> DepartureWeather? {
         guard app.modules.isEnabled(.weather), let next = digest.nextLesson,
@@ -97,6 +111,34 @@ struct HomeView: View {
         case .voice:
             return nil
         }
+    }
+}
+
+/// "Физика закончилась — был?" with one-tap attendance marks.
+struct AttendancePromptCard: View {
+    let lesson: ResolvedLesson
+    @Environment(ScheduleModel.self) private var schedule
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("«\(lesson.subject.displayShort)» закончилась (\(lesson.time.description)). Отметить?")
+                .font(.subheadline)
+            HStack(spacing: 8) {
+                ForEach([AttendanceStatus.present, .late, .absent, .excused], id: \.self) { status in
+                    Button {
+                        schedule.mark(lesson, status)
+                    } label: {
+                        Label(status.titleRu, systemImage: status.symbol)
+                            .labelStyle(.iconOnly)
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel(status.titleRu)
+                }
+            }
+        }
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
