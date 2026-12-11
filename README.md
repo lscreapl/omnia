@@ -37,3 +37,9 @@ Packages/OmniaKit/
 cd Packages/OmniaKit && swift test     # доменная логика, работает на Linux
 xcodegen generate                      # на macOS, проект не хранится в git
 ```
+
+## Свой сервер и Omnia для Mac
+
+- `Server/` — сервер на Swift (Hummingbird) для Linux: телефон отправляет на него архив, Mac читает. Запуск и Docker — в [Server/README.md](Server/README.md). Готовый бинарник: релиз `server-latest`.
+- `OmniaMac/` — Omnia для Mac (macOS 27): неделя расписания, задачи, входящие, расшифровки и сводки записей. Сборка: релиз `mac-latest` (`Omnia-mac.zip`). После распаковки один раз: `xattr -dr com.apple.quarantine /Applications/Omnia.app`.
+- На телефоне: Настройки → Свой сервер → адрес и токен → «Отправить на сервер» (или «Отправлять автоматически»). На Mac: Omnia → Настройки (⌘,) → тот же адрес и токен.

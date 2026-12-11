@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.lscreapl
   deploymentTarget:
     iOS: "27.0"
+    macOS: "27.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 settings:
@@ -60,6 +61,9 @@ targets:
           - com.lscreapl.omnia.jobs
         NSMicrophoneUsageDescription: Omnia записывает голосовые заметки и лекции по твоей команде.
         NSLocationWhenInUseUsageDescription: Чтобы показать прогноз погоды там, где ты находишься.
+        NSLocalNetworkUsageDescription: Чтобы отправлять архив на твой сервер в домашней сети.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
         ALTAppGroups:
           - group.com.lscreapl.omnia
         UIFileSharingEnabled: true
@@ -104,12 +108,47 @@ targets:
         PRODUCT_NAME: OmniaWidgets
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
+  OmniaMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: OmniaMac
+    dependencies:
+      - package: OmniaKit
+        product: OmniaDomain
+      - package: OmniaKit
+        product: OmniaServices
+    info:
+      path: OmniaMac/Info.plist
+      properties:
+        CFBundleDisplayName: Omnia
+        CFBundleDevelopmentRegion: ru
+        LSApplicationCategoryType: public.app-category.productivity
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lscreapl.omnia.mac
+        PRODUCT_NAME: Omnia
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: Omnia
+        ENABLE_HARDENED_RUNTIME: NO
 schemes:
   Omnia:
     build:
       targets:
         OmniaApp: all
         OmniaWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  OmniaMac:
+    build:
+      targets:
+        OmniaMac: all
     run:
       config: Debug
     archive:
