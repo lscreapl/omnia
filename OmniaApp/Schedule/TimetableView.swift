@@ -1,10 +1,13 @@
 import SwiftUI
+import SwiftData
 import OmniaDomain
+import OmniaData
 
 /// Day-column timetable: fixed time axis on the left, horizontally paging days.
 /// 3-day mode snaps by day, 7-day mode pages by week. Pinch switches between them.
 struct TimetableView: View {
     @Environment(ScheduleModel.self) private var schedule
+    @Query(filter: #Predicate<TaskRecord> { !$0.isDone && $0.occurrenceID != nil }) private var homeworkTasks: [TaskRecord]
     let timetable: Timetable
     @Binding var dayCount: Int
     /// First visible day (kept in sync with scrolling).
@@ -32,6 +35,7 @@ struct TimetableView: View {
             let layout = TimelineLayout(range: range, height: bodyHeight)
             let lessons = schedule.lessons(from: window.first!, through: window.last!)
             let byDay = Dictionary(grouping: lessons, by: \.day)
+            let homework = Set(homeworkTasks.compactMap(\.occurrenceID))
 
             HStack(alignment: .top, spacing: 0) {
                 TimeAxis(layout: layout, boundaries: boundaries(range: range))
@@ -45,6 +49,7 @@ struct TimetableView: View {
                                 day: day,
                                 timetable: timetable,
                                 lessons: byDay[day] ?? [],
+                                homework: homework,
                                 layout: layout,
                                 lines: boundaries(range: range),
                                 headerHeight: headerHeight,
@@ -137,6 +142,8 @@ struct DayColumn: View {
     let day: LocalDay
     let timetable: Timetable
     let lessons: [ResolvedLesson]
+    /// Lessons with open homework.
+    var homework: Set<UUID> = []
     let layout: TimelineLayout
     let lines: [TimeOfDay]
     let headerHeight: CGFloat
@@ -172,7 +179,8 @@ struct DayColumn: View {
                 }
                 ForEach(lessons) { lesson in
                     let f = layout.frame(lesson.time)
-                    LessonCard(lesson: lesson, compact: compact, attendance: schedule.marks[lesson.id])
+                    LessonCard(lesson: lesson, compact: compact, attendance: schedule.marks[lesson.id],
+                               hasHomework: homework.contains(lesson.id))
                         .frame(height: max(18, f.height - 2))
                         .padding(.horizontal, 2)
                         .offset(y: f.y + 1)
@@ -243,6 +251,7 @@ struct LessonCard: View {
     let lesson: ResolvedLesson
     let compact: Bool
     let attendance: AttendanceStatus?
+    var hasHomework = false
 
     private var color: Color { Color(hex: lesson.subject.colorHex) }
     private var cancelled: Bool { lesson.occurrence.status == .cancelled }
@@ -257,6 +266,10 @@ struct LessonCard: View {
                     }
                     if let attendance {
                         Image(systemName: attendance.symbol).font(.system(size: 8))
+                    }
+                    if hasHomework {
+                        Image(systemName: "book.closed.fill").font(.system(size: 8)).foregroundStyle(.orange)
+                            .accessibilityLabel("Есть домашка")
                     }
                 }
                 Text(compact ? lesson.subject.displayShort : lesson.subject.name)
