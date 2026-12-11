@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes an AltStore/SideStore source JSON for the latest Omnia build.
 
-usage: make_source.py <ipa> <version> <build> <owner/repo>
+usage: make_source.py <ipa> <version> <build> <owner/repo> <download-url>
 """
 import datetime
 import json
@@ -10,7 +10,7 @@ import plistlib
 import sys
 import zipfile
 
-ipa, version, build, repo = sys.argv[1:5]
+ipa, version, build, repo, download_url = sys.argv[1:6]
 
 # SideStore refuses the install when the source disagrees with the app's Info.plist,
 # so take the versions from the .ipa itself and fail the build on any mismatch.
@@ -42,7 +42,7 @@ source = {
                     "version": version,
                     "buildVersion": build,
                     "date": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
-                    "downloadURL": f"{base}/releases/download/latest/Omnia.ipa",
+                    "downloadURL": download_url,
                     "size": os.path.getsize(ipa),
                     "minOSVersion": "27.0",
                     "localizedDescription": f"Сборка {version}",
