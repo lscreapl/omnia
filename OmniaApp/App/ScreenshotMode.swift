@@ -61,7 +61,7 @@ enum ScreenshotMode {
         context.insert(InboxRecord(text: "Спросить у старосты про перенос лабы", source: "voice"))
         let rec = RecordingRecord(id: UUID(), title: "Лекция по истории", fileName: "demo.m4a", folder: "Лекции", duration: 4_980)
         rec.transcript = "Сегодня мы разбираем реформы середины девятнадцатого века…"
-        rec.summary = "Реформы 1860-х: крестьянская, земская, судебная. К семинару — конспект главы 4."
+        rec.summary = "Реформы 1860-х: крестьянская, земская, судебная.\n\nЗадачи:\n- Конспект главы 4 к семинару в пятницу\n- Прочитать статью о судебной реформе"
         rec.state = .done
         context.insert(rec)
         let dream = RecordingRecord(id: UUID(), title: "Сон", fileName: "demo2.m4a", folder: "Сны", duration: 74)
