@@ -15,6 +15,7 @@ struct LessonDetailSheet: View {
     @State private var moveSlotID: UUID?
     @State private var movePart: LessonPart = .full
     @State private var room = ""
+    @State private var note = ""
     @State private var homework = ""
     @State private var showMove = false
 
@@ -27,6 +28,7 @@ struct LessonDetailSheet: View {
                         moveSlotID = lesson.slot.id
                         movePart = lesson.occurrence.part
                         room = lesson.occurrence.room ?? ""
+                        note = lesson.occurrence.note ?? ""
                     }
             } else {
                 ContentUnavailableView("Пара удалена", systemImage: "trash")
@@ -53,7 +55,9 @@ struct LessonDetailSheet: View {
                     }
                 }
                 TextField("Аудитория", text: $room)
-                    .onSubmit { schedule.update(lesson, room: room, note: lesson.occurrence.note) }
+                    .onSubmit { save(lesson) }
+                TextField("Заметка: контрольная, принести…", text: $note, axis: .vertical)
+                    .lineLimit(1...4)
                 NavigationLink {
                     SubjectDetailView(subjectID: lesson.subject.id)
                 } label: {
@@ -151,13 +155,17 @@ struct LessonDetailSheet: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Готово") {
-                    if room != (lesson.occurrence.room ?? "") {
-                        schedule.update(lesson, room: room, note: lesson.occurrence.note)
-                    }
+                    save(lesson)
                     dismiss()
                 }
             }
         }
+    }
+
+    private func save(_ lesson: ResolvedLesson) {
+        let r = room.trimmingCharacters(in: .whitespaces), n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard r != (lesson.occurrence.room ?? "") || n != (lesson.occurrence.note ?? "") else { return }
+        schedule.update(lesson, room: r.isEmpty ? nil : r, note: n.isEmpty ? nil : n)
     }
 
     private func linkedTasks(_ id: UUID) -> [TaskRecord] {

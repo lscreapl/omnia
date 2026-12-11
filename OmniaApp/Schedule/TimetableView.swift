@@ -285,6 +285,10 @@ struct LessonCard: View {
                     if let attendance {
                         Image(systemName: attendance.symbol).font(.system(size: 8))
                     }
+                    if let n = lesson.occurrence.note, !n.isEmpty {
+                        Image(systemName: "note.text").font(.system(size: 8)).foregroundStyle(.secondary)
+                            .accessibilityLabel("Заметка: \(n)")
+                    }
                     if hasHomework {
                         Image(systemName: "book.closed.fill").font(.system(size: 8)).foregroundStyle(.orange)
                             .accessibilityLabel("Есть домашка")

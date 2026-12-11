@@ -28,11 +28,12 @@ struct OmniaMacApp: App {
 }
 
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case schedule, tasks, inbox, recordings
+    case today, schedule, tasks, inbox, recordings
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .today: "Сегодня"
         case .schedule: "Расписание"
         case .tasks: "Задачи"
         case .inbox: "Входящие"
@@ -42,6 +43,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
+        case .today: "sun.max"
         case .schedule: "calendar"
         case .tasks: "checklist"
         case .inbox: "tray"
@@ -70,6 +72,7 @@ struct MainView: View {
                 MacSearchView(archive: archive, query: query)
             } else if let archive = model.archive {
                 switch section {
+                case .today: TodayView(archive: archive)
                 case .schedule: ScheduleWeekView(archive: archive)
                 case .tasks: TasksListView(archive: archive)
                 case .inbox: InboxListView(archive: archive)

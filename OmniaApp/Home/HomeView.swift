@@ -276,6 +276,12 @@ struct NextLessonCard: View {
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    if let note = first.occurrence.note, !note.isEmpty {
+                        Label(note, systemImage: "note.text")
+                            .font(.subheadline)
+                            .lineLimit(2)
+                            .padding(.leading, 17)
+                    }
                     if !digest.homeworkForNext.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(digest.homeworkForNext.prefix(3)) { e in
