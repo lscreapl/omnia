@@ -54,6 +54,8 @@ enum ScreenshotMode {
         }
         context.insert(TaskRecord(title: "Продлить пропуск в библиотеку"))
         context.insert(TaskRecord(title: "Записаться на консультацию", dueDay: today.adding(days: 3)))
+        context.insert(TaskRecord(title: "Сдать реферат по истории", dueDay: today.adding(days: -1)))
+        context.insert(TaskRecord(title: "Оплатить общежитие", dueDay: today))
         context.insert(InboxRecord(text: "Идея: виджет с обратным отсчётом до сессии"))
         context.insert(InboxRecord(text: "Купить тетрадь в клетку и маркеры"))
         context.insert(InboxRecord(text: "Спросить у старосты про перенос лабы", source: "voice"))
