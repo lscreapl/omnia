@@ -69,6 +69,11 @@ struct HomeView: View {
                        digest.urgent.contains(where: { e in !digest.homeworkForNext.contains { $0.id == e.id } }) {
                         UrgentTasksCard(digest: digest, today: LocalDay(date: context.date), tasks: openTasks)
                     }
+                    if app.modules.isEnabled(.tasks) {
+                        let exams = UpcomingExams.find(openTasks.map { (id: $0.id, title: $0.title, due: $0.due) },
+                                                       today: LocalDay(date: context.date))
+                        if !exams.isEmpty { ExamsCard(exams: exams) }
+                    }
                     if let review = weekReview(now: context.date) {
                         WeekReviewCard(review: review)
                     }
@@ -376,5 +381,32 @@ struct WeekReviewCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// Countdown to exam-like tasks (экзамены, зачёты, контрольные) in the next month.
+struct ExamsCard: View {
+    let exams: [UpcomingExams.Entry]
+
+    var body: some View {
+        NavigationLink(value: AppModule.tasks) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Скоро", systemImage: "graduationcap")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(exams) { e in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(e.title).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(e.countdown).font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(e.daysLeft <= 2 ? Color.orange : Color.primary)
+                    }
+                    Text(e.dateLabel).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
