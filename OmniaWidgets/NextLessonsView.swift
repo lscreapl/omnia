@@ -50,7 +50,7 @@ struct NextLessonsView: View {
         switch family {
         case .systemSmall: 2
         case .systemMedium: 3
-        case .systemLarge: 7
+        case .systemLarge: 6
         default: 1
         }
     }

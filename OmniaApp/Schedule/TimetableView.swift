@@ -260,8 +260,11 @@ struct LessonCard: View {
                     }
                 }
                 Text(compact ? lesson.subject.displayShort : lesson.subject.name)
-                    .font(.system(size: compact ? 9 : 12, weight: .semibold))
-                    .lineLimit(compact ? 3 : 2)
+                    .font(.system(size: compact ? 10 : 12, weight: .semibold))
+                    // Shrink instead of breaking words in narrow week columns.
+                    .lineLimit(compact ? 2 : 2)
+                    .minimumScaleFactor(compact ? 0.6 : 0.85)
+                    .allowsTightening(true)
                     .strikethrough(cancelled)
                 if !compact, let room = lesson.occurrence.room {
                     Text(room).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
