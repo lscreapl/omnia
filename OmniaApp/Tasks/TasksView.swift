@@ -37,12 +37,11 @@ struct TasksView: View {
                         .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } footer: {
-                if let sid = linkSubjectID, let s = schedule.active?.subject(id: sid) {
-                    if let next = schedule.nextLesson(subjectID: sid) {
-                        Text("Будет привязано к паре «\(s.displayShort)» \(next.day.weekday.shortRu) \(next.day.day).\(String(format: "%02d", next.day.month)) и переедет вместе с ней.")
-                    } else {
-                        Text("Ближайшей пары «\(s.displayShort)» нет — задача будет без срока.")
-                    }
+                let typed = newTitle.trimmingCharacters(in: .whitespaces)
+                if !typed.isEmpty, let summary = TaskCreation.plan(typed, schedule: schedule, forcedSubjectID: linkSubjectID).summary {
+                    Label(summary, systemImage: "calendar.badge.clock")
+                } else if typed.isEmpty {
+                    Text("Можно писать как говоришь: «решить №5 по физике», «эссе к пятнице».")
                 }
             }
             Section("Открытые") {
@@ -65,14 +64,10 @@ struct TasksView: View {
     private func add() {
         let t = newTitle.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
-        if let sid = linkSubjectID, let next = schedule.nextLesson(subjectID: sid) {
-            schedule.pin(next) // fixes the id so the link survives moves
-            context.insert(TaskRecord(title: t, dueDay: next.day, occurrenceID: next.id, subjectID: sid))
-        } else {
-            context.insert(TaskRecord(title: t, subjectID: linkSubjectID))
-        }
-        try? context.save()
+        TaskCreation.create(TaskCreation.plan(t, schedule: schedule, forcedSubjectID: linkSubjectID),
+                            schedule: schedule, context: context)
         newTitle = ""
+        linkSubjectID = nil
     }
 }
 

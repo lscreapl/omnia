@@ -5,6 +5,7 @@ import OmniaData
 /// Quick capture: anything goes here first, sorted later.
 struct InboxView: View {
     @Environment(\.modelContext) private var context
+    @Environment(ScheduleModel.self) private var schedule
     @Query(filter: #Predicate<InboxRecord> { !$0.isArchived }, sort: \InboxRecord.createdAt, order: .reverse)
     private var items: [InboxRecord]
     @State private var text = ""
@@ -29,9 +30,9 @@ struct InboxView: View {
                     }
                     .swipeActions(edge: .leading) {
                         Button("В задачи", systemImage: "checklist") {
-                            context.insert(TaskRecord(title: item.text))
+                            // Recognises due day and subject ("…по физике к пятнице").
                             item.isArchived = true
-                            try? context.save()
+                            TaskCreation.create(TaskCreation.plan(item.text, schedule: schedule), schedule: schedule, context: context)
                         }
                         .tint(.blue)
                     }
