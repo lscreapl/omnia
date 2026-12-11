@@ -42,6 +42,8 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="0.1.${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build 2>&1 | tee build.log | xcbeautify --renderer github-actions || \
           (grep -E "error:" build.log | sort -u | head -80; exit 1)
 
@@ -55,6 +57,12 @@ jobs:
           (cd dist && zip -qry Omnia.ipa Payload)
           ls -lh dist/Omnia.ipa
 
+      - name: SideStore source (auto-updates)
+        env:
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: python3 scripts/make_source.py dist/Omnia.ipa "0.1.$RUN" "$RUN" "$REPO" > dist/source.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: Omnia-ipa
@@ -67,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/Omnia.ipa \
+          gh release create latest dist/Omnia.ipa dist/source.json \
             --title "Omnia (последняя сборка)" \
-            --notes "Сборка из ${GITHUB_SHA::7}. Установка: SideStore → + → выбрать Omnia.ipa." \
+            --notes "Сборка 0.1.${{ github.run_number }} из ${GITHUB_SHA::7}. Источник для SideStore: https://github.com/${{ github.repository }}/releases/download/latest/source.json" \
             --prerelease
