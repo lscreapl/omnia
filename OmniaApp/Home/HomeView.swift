@@ -11,6 +11,7 @@ struct HomeView: View {
     @Query(filter: #Predicate<InboxRecord> { !$0.isArchived }) private var inbox: [InboxRecord]
     @State private var showModules = false
     @State private var query = ""
+    @State private var showQuickAdd = false
     private let weather = WeatherModel.shared
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -26,6 +27,11 @@ struct HomeView: View {
         .searchable(text: $query, prompt: "Задачи, заметки, записи, предметы")
         .navigationTitle("Omnia")
         .toolbar {
+            if app.modules.isEnabled(.tasks) || app.modules.isEnabled(.inbox) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Добавить", systemImage: "plus") { showQuickAdd = true }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
@@ -41,6 +47,9 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showModules) {
             ModulesSettingsView()
+        }
+        .sheet(isPresented: $showQuickAdd) {
+            QuickAddSheet(kind: app.modules.isEnabled(.tasks) ? .task : .note)
         }
     }
 
