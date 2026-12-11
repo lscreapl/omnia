@@ -110,16 +110,16 @@ struct TaskRow: View {
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone)
-                if let caption {
-                    Text(caption).font(.caption)
-                        .foregroundStyle(!task.isDone && (task.due.map { $0 < LocalDay.today() } ?? false) ? Color.red : Color.secondary)
+                if let (text, day) = captionAndDay {
+                    Text(text).font(.caption)
+                        .foregroundStyle(!task.isDone && (day.map { $0 < LocalDay.today() } ?? false) ? Color.red : Color.secondary)
                 }
             }
         }
     }
 
     /// "Китайский · Чт 12.12" — follows the lesson if it was moved.
-    private var caption: String? {
+    private var captionAndDay: (String, LocalDay?)? {
         var parts: [String] = []
         var day = task.due
         if let occ = task.occurrenceID, let due = task.due, let lesson = schedule.lesson(id: occ, around: due) {
@@ -129,6 +129,6 @@ struct TaskRow: View {
             parts.append(s.displayShort)
         }
         if let day { parts.append("\(day.weekday.shortRu) \(day.day).\(String(format: "%02d", day.month))") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : (parts.joined(separator: " · "), day)
     }
 }
