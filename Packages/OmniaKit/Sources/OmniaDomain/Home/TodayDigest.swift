@@ -117,3 +117,22 @@ public enum RelativeTimeRu {
         return m == 0 ? "через \(h) ч" : "через \(h) ч \(m) мин"
     }
 }
+
+extension TodayDigest {
+    /// A short spoken answer to "что сдавать?" for Siri.
+    public func spokenDeadlines(exams: [UpcomingExams.Entry] = []) -> String {
+        func list(_ e: [Entry]) -> String {
+            let titles = e.prefix(3).map(\.task.title)
+            let more = e.count > 3 ? " и ещё \(e.count - 3)" : ""
+            return titles.joined(separator: "; ") + more
+        }
+        var parts: [String] = []
+        if !overdue.isEmpty { parts.append("Просрочено: \(list(overdue)).") }
+        if !today.isEmpty { parts.append("Сегодня: \(list(today)).") }
+        if !tomorrow.isEmpty { parts.append("Завтра: \(list(tomorrow)).") }
+        if let exam = exams.first(where: { $0.daysLeft > 1 }) {
+            parts.append("\(exam.title) — \(exam.countdown).")
+        }
+        return parts.isEmpty ? "Срочного ничего нет." : parts.joined(separator: " ")
+    }
+}

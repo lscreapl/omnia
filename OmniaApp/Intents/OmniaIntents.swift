@@ -83,6 +83,29 @@ struct NextLessonIntent: AppIntent {
     }
 }
 
+struct DeadlinesIntent: AppIntent {
+    static var title: LocalizedStringResource { "Что сдавать" }
+    static var description: IntentDescription {
+        IntentDescription("Просроченные задачи, задачи на сегодня и завтра и ближайший экзамен.")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let context = AppEnvironment.container.mainContext
+        let schedule = AppEnvironment.model.schedule
+        schedule.reload()
+        let now = Date()
+        let today = LocalDay(date: now)
+        let open = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone }))) ?? []
+        let digest = TodayDigest.make(
+            today: today, now: TimeOfDay(date: now),
+            lessonsAhead: schedule.lessons(from: today, through: today.adding(days: 14)),
+            openTasks: open.map { HomeworkItem(id: $0.id, title: $0.title, dueDay: $0.due, occurrenceID: $0.occurrenceID) })
+        let exams = UpcomingExams.find(open.map { (id: $0.id, title: $0.title, due: $0.due) }, today: today)
+        return .result(dialog: IntentDialog(stringLiteral: digest.spokenDeadlines(exams: exams)))
+    }
+}
+
 struct OmniaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AddTaskIntent(), phrases: [
@@ -97,5 +120,9 @@ struct OmniaShortcuts: AppShortcutsProvider {
             "Какая следующая пара в \(.applicationName)",
             "Следующая пара в \(.applicationName)",
         ], shortTitle: "Следующая пара", systemImageName: "calendar.day.timeline.left")
+        AppShortcut(intent: DeadlinesIntent(), phrases: [
+            "Что сдавать в \(.applicationName)",
+            "Что горит в \(.applicationName)",
+        ], shortTitle: "Что сдавать", systemImageName: "exclamationmark.circle")
     }
 }
