@@ -110,6 +110,25 @@ import Testing
         #expect(old.lessons.count == plain.lessons.count)
     }
 
+    @Test func snapshotTasksFollowMovedLessons() throws {
+        let f = Fixture()
+        let mon = Fixture.weekA
+        let tue = mon.adding(days: 1)
+        let occ = try #require(ScheduleEngine.resolve(f.tt, stored: [], from: tue, through: tue)
+            .first { $0.subject.id == f.chinese.id }).occurrence
+        let moved = ScheduleEngine.move(occ, to: tue.adding(days: 2))
+        let tasks = [
+            HomeworkItem(id: UUID(), title: "Иероглифы", dueDay: tue, occurrenceID: occ.id),
+            HomeworkItem(id: UUID(), title: "Справка", dueDay: mon.adding(days: -1)),
+            HomeworkItem(id: UUID(), title: "Далеко", dueDay: mon.adding(days: 30)),
+        ]
+        let snap = WidgetSnapshot.make(timetable: f.tt, stored: [moved], today: mon, days: 7, scheduleEnabled: true, tasks: tasks)
+        let due = snap.dueTasks(today: mon)
+        #expect(due.map(\.title) == ["Справка", "Иероглифы"])
+        #expect(due[1].due == tue.adding(days: 2))
+        #expect(due[1].subject == "Китайский")
+    }
+
     @Test func attendanceRate() {
         let f = Fixture()
         let lessons = ScheduleEngine.resolve(f.tt, stored: [], from: Fixture.weekA, through: Fixture.weekA.adding(days: 13))

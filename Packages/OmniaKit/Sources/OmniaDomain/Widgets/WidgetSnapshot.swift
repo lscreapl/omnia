@@ -11,6 +11,32 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     public var timetableName: String?
     public var scheduleEnabled: Bool
     public var lessons: [Lesson]
+    /// Open tasks due soon (nil in snapshots from older app versions).
+    public var tasks: [TaskLine]?
+
+    public struct TaskLine: Codable, Sendable, Hashable, Identifiable {
+        public var id: UUID
+        public var title: String
+        /// Effective due day (follows a moved lesson).
+        public var due: LocalDay?
+        public var subject: String?
+        public var colorHex: String?
+
+        public init(id: UUID, title: String, due: LocalDay?, subject: String? = nil, colorHex: String? = nil) {
+            self.id = id
+            self.title = title
+            self.due = due
+            self.subject = subject
+            self.colorHex = colorHex
+        }
+    }
+
+    /// Tasks for the widget: overdue and due within `days`, soonest first.
+    public func dueTasks(today: LocalDay, days: Int = 7) -> [TaskLine] {
+        (tasks ?? [])
+            .filter { $0.due.map { LocalDay.days(from: today, to: $0) <= days } ?? false }
+            .sorted { ($0.due?.dayNumber ?? .max, $0.title) < ($1.due?.dayNumber ?? .max, $1.title) }
+    }
 
     public struct Lesson: Codable, Sendable, Hashable, Identifiable {
         public var id: UUID
@@ -50,12 +76,13 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     }
 
     public init(version: Int = WidgetSnapshot.currentVersion, generatedAt: Date, timetableName: String?,
-                scheduleEnabled: Bool, lessons: [Lesson]) {
+                scheduleEnabled: Bool, lessons: [Lesson], tasks: [TaskLine]? = nil) {
         self.version = version
         self.generatedAt = generatedAt
         self.timetableName = timetableName
         self.scheduleEnabled = scheduleEnabled
         self.lessons = lessons
+        self.tasks = tasks
     }
 
     public static let empty = WidgetSnapshot(generatedAt: .distantPast, timetableName: nil, scheduleEnabled: true, lessons: [])
@@ -68,10 +95,12 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
         days: Int = 8,
         scheduleEnabled: Bool,
         homework: [UUID: Int] = [:],
+        tasks: [HomeworkItem] = [],
         now: Date = Date()
     ) -> WidgetSnapshot {
         guard let tt = timetable else {
-            return WidgetSnapshot(generatedAt: now, timetableName: nil, scheduleEnabled: scheduleEnabled, lessons: [])
+            let lines = tasks.map { TaskLine(id: $0.id, title: $0.title, due: $0.dueDay) }
+            return WidgetSnapshot(generatedAt: now, timetableName: nil, scheduleEnabled: scheduleEnabled, lessons: [], tasks: lines)
         }
         let resolved = ScheduleEngine.resolve(tt, stored: stored, from: today, through: today.adding(days: days - 1))
         let lessons = resolved.map { r in
@@ -81,7 +110,15 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
                    isCancelled: r.occurrence.status == .cancelled, isMoved: r.occurrence.isMoved,
                    homework: homework[r.id].flatMap { $0 > 0 ? $0 : nil })
         }
-        return WidgetSnapshot(generatedAt: now, timetableName: tt.name, scheduleEnabled: scheduleEnabled, lessons: lessons)
+        // Linked homework follows its lesson; look further back too, for overdue ones.
+        let around = ScheduleEngine.resolve(tt, stored: stored, from: today.adding(days: -60), through: today.adding(days: 60))
+        let byID = Dictionary(around.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let lines = tasks.map { t -> TaskLine in
+            let l = t.occurrenceID.flatMap { byID[$0] }
+            return TaskLine(id: t.id, title: t.title, due: l?.day ?? t.dueDay,
+                            subject: l?.subject.displayShort, colorHex: l?.subject.colorHex)
+        }
+        return WidgetSnapshot(generatedAt: now, timetableName: tt.name, scheduleEnabled: scheduleEnabled, lessons: lessons, tasks: lines)
     }
 
     /// Lessons that haven't ended yet at `day`/`time`, cancelled ones excluded.
