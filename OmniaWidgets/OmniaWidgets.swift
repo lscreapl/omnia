@@ -7,6 +7,7 @@ import OmniaData
 struct OmniaWidgetsBundle: WidgetBundle {
     var body: some Widget {
         NextLessonsWidget()
+        TasksWidget()
     }
 }
 
