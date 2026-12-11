@@ -74,7 +74,7 @@ struct LessonDetailSheet: View {
                         } label: {
                             VStack(spacing: 4) {
                                 Image(systemName: status.symbol).font(.title3)
-                                Text(status.titleRu).font(.caption2)
+                                Text(status.shortTitleRu).font(.caption2)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
