@@ -42,6 +42,14 @@ struct TodayView: View {
                 taskSection("Просрочено", digest.overdue, red: true)
                 taskSection("Сегодня", digest.today)
                 taskSection("Завтра", digest.tomorrow)
+                let exams = UpcomingExams.find(open.map { (id: $0.id, title: $0.title, due: $0.due) }, today: today)
+                if !exams.isEmpty {
+                    Section("Скоро") {
+                        ForEach(exams) { e in
+                            LabeledContent(e.title, value: "\(e.countdown) · \(e.dateLabel)")
+                        }
+                    }
+                }
             }
             .formStyle(.grouped)
         }

@@ -29,3 +29,18 @@ import Testing
         #expect(r[1].dateLabel == "Пт, 18.12")
     }
 }
+
+@Suite struct SpokenDeadlinesTests {
+    @Test func spoken() {
+        let today = LocalDay(year: 2026, month: 12, day: 11)
+        let items = [
+            HomeworkItem(id: UUID(), title: "Реферат", dueDay: today.adding(days: -1)),
+            HomeworkItem(id: UUID(), title: "Лаба 3", dueDay: today.adding(days: 1)),
+        ]
+        let d = TodayDigest.make(today: today, now: TimeOfDay(hour: 12, minute: 0), lessonsAhead: [], openTasks: items)
+        let exams = [UpcomingExams.Entry(id: UUID(), title: "Зачёт по физике", day: today.adding(days: 5), daysLeft: 5)]
+        #expect(d.spokenDeadlines(exams: exams) == "Просрочено: Реферат. Завтра: Лаба 3. Зачёт по физике — через 5 дней.")
+        let empty = TodayDigest.make(today: today, now: TimeOfDay(hour: 12, minute: 0), lessonsAhead: [], openTasks: [])
+        #expect(empty.spokenDeadlines() == "Срочного ничего нет.")
+    }
+}
