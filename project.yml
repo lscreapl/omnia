@@ -45,6 +45,8 @@ targets:
       path: OmniaApp/Info.plist
       properties:
         CFBundleDisplayName: Omnia
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -99,6 +101,8 @@ targets:
       path: OmniaWidgets/Info.plist
       properties:
         CFBundleDisplayName: Omnia
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         ALTAppGroups:
@@ -123,6 +127,8 @@ targets:
       path: OmniaMac/Info.plist
       properties:
         CFBundleDisplayName: Omnia
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
         LSApplicationCategoryType: public.app-category.productivity
         NSAppTransportSecurity:

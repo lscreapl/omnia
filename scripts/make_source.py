@@ -6,9 +6,21 @@ usage: make_source.py <ipa> <version> <build> <owner/repo>
 import datetime
 import json
 import os
+import plistlib
 import sys
+import zipfile
 
 ipa, version, build, repo = sys.argv[1:5]
+
+# SideStore refuses the install when the source disagrees with the app's Info.plist,
+# so take the versions from the .ipa itself and fail the build on any mismatch.
+with zipfile.ZipFile(ipa) as z:
+    plists = [n for n in z.namelist() if n.endswith(".app/Info.plist") or n.endswith(".appex/Info.plist")]
+    infos = {n: plistlib.loads(z.read(n)) for n in plists}
+for name, info in infos.items():
+    got = (info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"))
+    if got != (version, build):
+        sys.exit(f"{name}: Info.plist has {got}, expected {(version, build)}")
 base = f"https://github.com/{repo}"
 source = {
     "name": "Omnia",
