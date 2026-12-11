@@ -44,3 +44,15 @@ import Testing
         #expect(empty.spokenDeadlines() == "Срочного ничего нет.")
     }
 }
+
+@Suite struct SnapshotExamsTests {
+    @Test func fromSnapshot() {
+        let today = LocalDay(year: 2026, month: 12, day: 11)
+        let snap = WidgetSnapshot(generatedAt: Date(), timetableName: nil, scheduleEnabled: true, lessons: [], tasks: [
+            .init(id: UUID(), title: "Лаба", due: today),
+            .init(id: UUID(), title: "Экзамен по матану", due: today.adding(days: 40)),
+        ])
+        #expect(snap.exams(today: today).map(\.daysLeft) == [40])
+        #expect(snap.exams(today: today, horizon: 30).isEmpty)
+    }
+}

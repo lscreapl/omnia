@@ -45,3 +45,11 @@ public enum UpcomingExams {
         .prefix(limit).map { $0 }
     }
 }
+
+extension WidgetSnapshot {
+    /// Exam-like tasks from the snapshot, for the countdown widget.
+    public func exams(today: LocalDay, horizon: Int = 60) -> [UpcomingExams.Entry] {
+        UpcomingExams.find((tasks ?? []).map { (id: $0.id, title: $0.title, due: $0.due) },
+                           today: today, horizon: horizon)
+    }
+}
