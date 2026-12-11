@@ -1,0 +1,115 @@
+name: Omnia
+options:
+  bundleIdPrefix: com.lscreapl
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    DEVELOPMENT_LANGUAGE: ru
+packages:
+  OmniaKit:
+    path: Packages/OmniaKit
+targets:
+  OmniaApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: OmniaApp
+    dependencies:
+      - package: OmniaKit
+        product: OmniaDomain
+      - package: OmniaKit
+        product: OmniaData
+      - package: OmniaKit
+        product: OmniaServices
+      - target: OmniaWidgets
+        embed: true
+    entitlements:
+      path: OmniaApp/Omnia.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.lscreapl.omnia
+    info:
+      path: OmniaApp/Info.plist
+      properties:
+        CFBundleDisplayName: Omnia
+        CFBundleDevelopmentRegion: ru
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIBackgroundModes:
+          - audio
+          - fetch
+          - processing
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.lscreapl.omnia.jobs
+        NSMicrophoneUsageDescription: Omnia записывает голосовые заметки и лекции по твоей команде.
+        NSLocationWhenInUseUsageDescription: Чтобы показать прогноз погоды там, где ты находишься.
+        ALTAppGroups:
+          - group.com.lscreapl.omnia
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lscreapl.omnia
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        PRODUCT_NAME: Omnia
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: Omnia
+  OmniaWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: OmniaWidgets
+    dependencies:
+      - package: OmniaKit
+        product: OmniaDomain
+      - package: OmniaKit
+        product: OmniaData
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: OmniaWidgets/OmniaWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.lscreapl.omnia
+    info:
+      path: OmniaWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Omnia
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        ALTAppGroups:
+          - group.com.lscreapl.omnia
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lscreapl.omnia.widgets
+        PRODUCT_NAME: OmniaWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+schemes:
+  Omnia:
+    build:
+      targets:
+        OmniaApp: all
+        OmniaWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release

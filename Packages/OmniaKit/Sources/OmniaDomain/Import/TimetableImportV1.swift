@@ -83,7 +83,7 @@ public struct TimetableImportV1: Codable, Sendable, Hashable {
             self.day = FlexibleString(day)
             self.pair = pair
             self.part = part
-            self.weeks = weeks.map(FlexibleString.init)
+            self.weeks = weeks.map { FlexibleString($0) }
             self.room = room
             self.kind = kind
             self.note = note
