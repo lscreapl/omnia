@@ -72,7 +72,10 @@ struct HomeView: View {
                     if app.modules.isEnabled(.tasks) {
                         let exams = UpcomingExams.find(openTasks.map { (id: $0.id, title: $0.title, due: $0.due) },
                                                        today: LocalDay(date: context.date))
-                        if !exams.isEmpty { ExamsCard(exams: exams) }
+                        if !exams.isEmpty {
+                            let all = (openTasks + doneTasks).map { (title: $0.title, isDone: $0.isDone) }
+                            ExamsCard(exams: exams, progress: { ExamPrepPlanner.progress(examTitle: $0.title, tasks: all) })
+                        }
                     }
                     if let review = weekReview(now: context.date) {
                         WeekReviewCard(review: review)
@@ -387,6 +390,7 @@ struct WeekReviewCard: View {
 /// Countdown to exam-like tasks (экзамены, зачёты, контрольные) in the next month.
 struct ExamsCard: View {
     let exams: [UpcomingExams.Entry]
+    var progress: (UpcomingExams.Entry) -> (done: Int, total: Int)? = { _ in nil }
 
     var body: some View {
         NavigationLink(value: AppModule.tasks) {
@@ -400,7 +404,14 @@ struct ExamsCard: View {
                         Text(e.countdown).font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(e.daysLeft <= 2 ? Color.orange : Color.primary)
                     }
-                    Text(e.dateLabel).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        Text(e.dateLabel)
+                        if let p = progress(e) {
+                            Text("· подготовка \(p.done)/\(p.total)")
+                                .foregroundStyle(p.done == p.total ? Color.green : Color.secondary)
+                        }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

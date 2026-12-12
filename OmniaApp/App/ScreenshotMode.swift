@@ -57,6 +57,13 @@ enum ScreenshotMode {
         context.insert(TaskRecord(title: "Сдать реферат по истории", dueDay: today.adding(days: -1)))
         context.insert(TaskRecord(title: "Оплатить общежитие", dueDay: today))
         context.insert(TaskRecord(title: "Зачёт по математике", dueDay: today.adding(days: 9)))
+        let prep = ExamPrepPlanner.plan(examTitle: "Зачёт по математике", examDay: today.adding(days: 9),
+                                        today: today.adding(days: -3), sessions: 3)
+        for (i, s) in prep.enumerated() {
+            let t = TaskRecord(title: s.title, dueDay: s.day)
+            if i == 0 { t.isDone = true; t.completedAt = Date() }
+            context.insert(t)
+        }
         context.insert(InboxRecord(text: "Идея: виджет с обратным отсчётом до сессии"))
         context.insert(InboxRecord(text: "Купить тетрадь в клетку и маркеры"))
         context.insert(InboxRecord(text: "Спросить у старосты про перенос лабы", source: "voice"))

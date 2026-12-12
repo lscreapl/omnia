@@ -42,4 +42,15 @@ import Testing
         #expect(plan.allSatisfy { !UpcomingExams.isExam($0.title) })
         #expect(UpcomingExams.isExam("Зачёт по физике"))
     }
+
+    @Test func progressCountsPrepTasks() {
+        let plan = ExamPrepPlanner.plan(examTitle: "Зачёт по физике", examDay: today.adding(days: 8), today: today, sessions: 3)
+        var tasks = plan.map { (title: $0.title, isDone: false) }
+        tasks[0].isDone = true
+        tasks.append((title: "Подготовка: экзамен по химии (1/2)", isDone: true))
+        let p = ExamPrepPlanner.progress(examTitle: "Зачёт по физике", tasks: tasks)
+        #expect(p?.done == 1)
+        #expect(p?.total == 3)
+        #expect(ExamPrepPlanner.progress(examTitle: "Экзамен по истории", tasks: tasks) == nil)
+    }
 }
