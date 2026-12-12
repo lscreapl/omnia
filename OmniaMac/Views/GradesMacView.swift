@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import OmniaDomain
 
 /// Marks and focus time per subject, as sent from the phone.
@@ -17,6 +18,22 @@ struct GradesMacView: View {
                     LabeledContent("Оценок", value: "\(all.count)")
                     let total = FocusStats.total(archive.focus, since: weekAgo)
                     if total > 0 { LabeledContent("Фокус за неделю", value: FocusStats.format(minutes: total)) }
+                }
+            }
+            if let report = archive.semesterReport(today: LocalDay(date: archive.exportedAt)) {
+                Section {
+                    Text(report.summaryLine)
+                    ForEach(report.highlights, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                } header: {
+                    HStack {
+                        Text("Итоги семестра")
+                        Spacer()
+                        Button("Скопировать") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(report.text, forType: .string)
+                        }
+                        .buttonStyle(.borderless)
+                    }
                 }
             }
             Section("Предметы") {
