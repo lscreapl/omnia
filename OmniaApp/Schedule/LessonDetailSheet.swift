@@ -89,10 +89,7 @@ struct LessonDetailSheet: View {
             Section("Домашка") {
                 ForEach(tasks) { task in
                     Button {
-                        task.isDone.toggle()
-                        task.completedAt = task.isDone ? Date() : nil
-                        try? context.save()
-                        schedule.refreshWidgets()
+                        TaskCompletion.toggle(task, schedule: schedule, context: context)
                     } label: {
                         Label(task.title, systemImage: task.isDone ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(task.isDone ? .secondary : .primary)
