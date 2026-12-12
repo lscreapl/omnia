@@ -120,7 +120,12 @@ struct LessonDetailSheet: View {
                 }
             }
 
-            LessonPhotosSection(lessonID: lesson.id)
+            LessonPhotosSection(lessonID: lesson.id, subjectID: lesson.subject.id) { text in
+                let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return }
+                note = note.isEmpty ? t : note + "\n" + t
+                save(lesson)
+            }
 
             Section("Оценка") {
                 LessonGradeRow(lesson: lesson)

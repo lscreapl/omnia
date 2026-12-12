@@ -164,7 +164,12 @@ private struct ZoomableImage: View {
 /// "Фото" inside a lesson: take a picture of the board or pick from the library.
 struct LessonPhotosSection: View {
     let lessonID: UUID
+    var subjectID: UUID? = nil
+    /// Appends recognized board text to the lesson note.
+    var onAddToNote: ((String) -> Void)? = nil
     @State private var urls: [URL] = []
+    @State private var recognizing = false
+    @State private var recognized: RecognizedText?
     @State private var picked: [PhotosPickerItem] = []
     @State private var showCamera = false
 
@@ -175,6 +180,23 @@ struct LessonPhotosSection: View {
                     LessonPhotoStore.delete(url)
                     reload()
                 }
+            }
+            if !urls.isEmpty {
+                Button {
+                    recognizing = true
+                    let photos = urls
+                    Task {
+                        let text = await BoardText.recognize(photos)
+                        recognizing = false
+                        recognized = RecognizedText(text: text.isEmpty ? "Текст не найден." : text)
+                    }
+                } label: {
+                    HStack {
+                        Label("Распознать текст", systemImage: "text.viewfinder")
+                        if recognizing { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(recognizing)
             }
             HStack {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -200,6 +222,9 @@ struct LessonPhotosSection: View {
                 picked = []
                 reload()
             }
+        }
+        .sheet(item: $recognized) { r in
+            BoardTextSheet(text: r.text, subjectID: subjectID, onAddToNote: onAddToNote)
         }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { image in
