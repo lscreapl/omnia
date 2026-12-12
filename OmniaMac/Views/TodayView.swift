@@ -42,6 +42,21 @@ struct TodayView: View {
                 taskSection("Просрочено", digest.overdue, red: true)
                 taskSection("Сегодня", digest.today)
                 taskSection("Завтра", digest.tomorrow)
+                let weak = archive.subjectsNeedingAttention(today: today)
+                if !weak.isEmpty {
+                    Section("Требует внимания") {
+                        ForEach(weak) { item in
+                            LabeledContent {
+                                Text(item.reasons.joined(separator: " · ")).foregroundStyle(.secondary)
+                            } label: {
+                                HStack {
+                                    Circle().fill(item.level == .risk ? Color.red : Color.orange).frame(width: 7, height: 7)
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                    }
+                }
                 let exams = UpcomingExams.find(open.map { (id: $0.id, title: $0.title, due: $0.due) }, today: today)
                 if !exams.isEmpty {
                     Section("Скоро") {
