@@ -257,6 +257,8 @@ struct TicketDrillView: View {
                                 .buttonStyle(.bordered)
                         }
                     }
+                    TicketVoiceCheck(ticket: t) { _ in revealed = true }
+                        .id("\(t.id)-\(shown)")
                     Spacer()
                     HStack(spacing: 12) {
                         Button { mark(.review) } label: {
