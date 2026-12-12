@@ -55,3 +55,13 @@ public enum ExamPrepPlanner {
         return t.prefix(1).lowercased() + t.dropFirst()
     }
 }
+
+extension ExamPrepPlanner {
+    /// Done / total preparation tasks created for an exam (nil when there are none).
+    public static func progress(examTitle: String, tasks: [(title: String, isDone: Bool)]) -> (done: Int, total: Int)? {
+        let name = shortName(examTitle)
+        let prep = tasks.filter { $0.title.hasPrefix("Подготовка: \(name) (") || $0.title == "Повторить всё: \(name)" }
+        guard !prep.isEmpty else { return nil }
+        return (prep.filter(\.isDone).count, prep.count)
+    }
+}
