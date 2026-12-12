@@ -109,6 +109,7 @@ struct TaskRow: View {
     @State private var prepDay: PrepTarget?
     @State private var showFocus = false
     @State private var showDetail = false
+    @State private var showTickets = false
 
     struct PrepTarget: Identifiable {
         let day: LocalDay
@@ -127,6 +128,9 @@ struct TaskRow: View {
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone)
+                if let tickets = ExamTickets.caption(ExamTicketStore.shared.tickets(for: task.id)) {
+                    Label("билеты: " + tickets, systemImage: "list.number").font(.caption).foregroundStyle(.secondary)
+                }
                 if let steps = Subtasks.caption(TaskSubtaskStore.shared.steps(for: task.id)) {
                     Label(steps, systemImage: "checklist").font(.caption).foregroundStyle(.secondary)
                 }
@@ -146,6 +150,12 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { showDetail = true }
         .sheet(isPresented: $showDetail) { TaskDetailSheet(task: task) }
+        .sheet(isPresented: $showTickets) {
+            NavigationStack {
+                ExamTicketsView(examID: task.id, examTitle: task.title, examDay: captionAndDay?.1)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { showTickets = false } } }
+            }
+        }
         .swipeActions(edge: .leading) {
             if !task.isDone {
                 Button("Завтра", systemImage: "arrow.turn.up.right") { reschedule(to: LocalDay.today().adding(days: 1)) }
@@ -184,6 +194,9 @@ struct TaskRow: View {
                     Label("Повторять", systemImage: "repeat")
                 }
                 FocusStartMenu(title: task.title, subjectID: task.subjectID, taskID: task.id) { showFocus = true }
+                if UpcomingExams.isExam(task.title) {
+                    Button("Билеты", systemImage: "list.number") { showTickets = true }
+                }
                 if UpcomingExams.isExam(task.title), let day = captionAndDay?.1, day > LocalDay.today() {
                     Button("Спланировать подготовку", systemImage: "list.bullet.clipboard") { prepDay = PrepTarget(day: day) }
                 }
