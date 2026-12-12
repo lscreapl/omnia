@@ -172,3 +172,49 @@ public enum TicketAnswers {
         }
     }
 }
+
+/// "Ответить вслух": an AI examiner compares a spoken answer with the ticket.
+public enum TicketCheck {
+    public struct Verdict: Hashable, Sendable {
+        /// 2…5, or nil when the reply had no mark.
+        public var mark: Int?
+        /// Short feedback without the mark line.
+        public var feedback: String
+
+        /// How the drill should mark the ticket: 5 and 4 → known, otherwise review.
+        public var suggestedState: ExamTicket.State? {
+            mark.map { $0 >= 4 ? .known : .review }
+        }
+    }
+
+    public static let system = """
+    Ты экзаменатор в университете. Студент ответил на билет устно (текст распознан из речи, \
+    возможны ошибки распознавания — не придирайся к ним). Сравни ответ с вопросом и планом ответа, если он есть.
+    Ответь строго в формате:
+    Оценка: <2, 3, 4 или 5>
+    <2–4 коротких строки: что сказано верно, что упущено или неверно>
+    """
+
+    public static func request(ticket: ExamTicket, transcript: String) -> String {
+        var s = "Билет \(ticket.number): \(ticket.title)\n"
+        if let a = ticket.answer, !a.isEmpty { s += "\nПлан ответа:\n\(a)\n" }
+        s += "\nОтвет студента:\n\(transcript)"
+        return s
+    }
+
+    public static func parse(_ reply: String) -> Verdict {
+        var mark: Int?
+        var rest: [String] = []
+        for raw in reply.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            let plain = line.trimmingCharacters(in: CharacterSet(charactersIn: "*#_ "))
+            if mark == nil, plain.lowercased().hasPrefix("оценка") {
+                mark = plain.first { ("2"..."5").contains($0) }.flatMap { Int(String($0)) }
+                continue
+            }
+            rest.append(line)
+        }
+        let feedback = rest.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return Verdict(mark: mark, feedback: feedback)
+    }
+}

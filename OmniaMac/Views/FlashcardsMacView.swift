@@ -1,43 +1,72 @@
 import SwiftUI
 import OmniaDomain
 
-/// Flashcards from the phone: browse a subject's cards and practise them on the Mac.
+/// Flashcards and exam tickets from the phone: browse and practise them on the Mac.
 /// Practice here is a rehearsal; the spaced-repetition schedule lives on the phone.
 struct FlashcardsMacView: View {
     let archive: OmniaArchive
-    @State private var subjectID: UUID?
+    @State private var deckID: UUID?
     @State private var practising = false
 
-    var body: some View {
-        let subjects = (archive.activeTimetable?.subjects ?? []).filter { !(archive.cards[$0.id] ?? []).isEmpty }
+    /// A subject's cards, or an exam's tickets as question → answer outline.
+    struct Deck: Identifiable {
+        let id: UUID
+        let name: String
+        let colorHex: String?
+        let caption: String
+        let cards: [Flashcard]
+        let isExam: Bool
+    }
+
+    private var decks: [Deck] {
         let today = LocalDay(date: Date())
-        if subjects.isEmpty {
+        let subjects = (archive.activeTimetable?.subjects ?? []).compactMap { s -> Deck? in
+            let cards = archive.cards[s.id] ?? []
+            return cards.isEmpty ? nil : Deck(id: s.id, name: s.name, colorHex: s.colorHex,
+                                              caption: Flashcards.caption(cards, today: today), cards: cards, isExam: false)
+        }
+        let exams = archive.tasks.filter { !$0.isDone }.compactMap { t -> Deck? in
+            let tickets = archive.tickets[t.id] ?? []
+            guard !tickets.isEmpty else { return nil }
+            let cards = tickets.map { Flashcard(id: $0.id, front: "\($0.number). \($0.title)", back: $0.answer ?? "Ответ не записан") }
+            let color = t.subjectID.flatMap { id in archive.activeTimetable?.subjects.first { $0.id == id }?.colorHex }
+            return Deck(id: t.id, name: t.title, colorHex: color, caption: "Билеты · " + (ExamTickets.caption(tickets) ?? ""),
+                        cards: cards, isExam: true)
+        }
+        return subjects + exams
+    }
+
+    var body: some View {
+        let decks = decks
+        if decks.isEmpty {
             ContentUnavailableView("Карточек нет", systemImage: "rectangle.stack",
-                                   description: Text("Добавь карточки на странице предмета в Omnia на телефоне."))
+                                   description: Text("Добавь карточки на странице предмета или билеты к экзамену в Omnia на телефоне."))
         } else {
             HSplitView {
-                List(subjects, selection: $subjectID) { s in
+                List(decks, selection: $deckID) { d in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Circle().fill(Color(hex: s.colorHex)).frame(width: 8, height: 8)
-                            Text(s.name)
+                            if d.isExam {
+                                Image(systemName: "graduationcap").font(.caption).foregroundStyle(d.colorHex.map { Color(hex: $0) } ?? .secondary)
+                            } else {
+                                Circle().fill(d.colorHex.map { Color(hex: $0) } ?? .secondary).frame(width: 8, height: 8)
+                            }
+                            Text(d.name)
                         }
-                        Text(Flashcards.caption(archive.cards[s.id] ?? [], today: today))
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text(d.caption).font(.caption).foregroundStyle(.secondary)
                     }
-                    .tag(s.id)
+                    .tag(d.id)
                 }
                 .frame(minWidth: 220, idealWidth: 260, maxWidth: 320)
 
-                if let id = subjectID ?? subjects.first?.id, let subject = subjects.first(where: { $0.id == id }) {
-                    let cards = archive.cards[id] ?? []
+                if let id = deckID ?? decks.first?.id, let deck = decks.first(where: { $0.id == id }) {
                     if practising {
-                        MacPractice(source: cards, title: subject.name) { practising = false }
+                        MacPractice(source: deck.cards, title: deck.name) { practising = false }
                             .id(id)
                     } else {
                         List {
                             Section {
-                                ForEach(cards) { card in
+                                ForEach(deck.cards) { card in
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(card.front).font(.headline)
                                         Text(card.back).foregroundStyle(.secondary)
@@ -46,7 +75,7 @@ struct FlashcardsMacView: View {
                                 }
                             } header: {
                                 HStack {
-                                    Text(subject.name)
+                                    Text(deck.name)
                                     Spacer()
                                     Button("Тренировка", systemImage: "play.fill") { practising = true }
                                 }
@@ -56,7 +85,7 @@ struct FlashcardsMacView: View {
                 }
             }
             .navigationTitle("Карточки")
-            .onChange(of: subjectID) { practising = false }
+            .onChange(of: deckID) { practising = false }
         }
     }
 }
@@ -80,10 +109,14 @@ private struct MacPractice: View {
                 let card = cards[index]
                 Text("\(index + 1) из \(cards.count)").foregroundStyle(.secondary)
                 Spacer()
-                Text(card.front).font(.largeTitle.weight(.semibold)).multilineTextAlignment(.center)
+                Text(card.front).font(.title.weight(.semibold)).multilineTextAlignment(.center)
                 if revealed {
                     Divider().frame(width: 200)
-                    Text(card.back).font(.title2).multilineTextAlignment(.center)
+                    ScrollView {
+                        Text(card.back).font(.title3).multilineTextAlignment(card.back.contains("\n") ? .leading : .center)
+                            .frame(maxWidth: 640)
+                    }
+                    .frame(maxHeight: 320)
                 }
                 Spacer()
                 if revealed {
