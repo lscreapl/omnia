@@ -13,6 +13,7 @@ struct TasksView: View {
     @State private var showDone = false
     /// When set, a new task becomes homework for the next lesson of this subject.
     @State private var linkSubjectID: UUID?
+    @State private var showPlan = false
 
     var body: some View {
         List {
@@ -67,7 +68,18 @@ struct TasksView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Задачи")
+        .toolbar {
+            if !undated.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Распланировать неделю", systemImage: "calendar.badge.plus") { showPlan = true }
+                }
+            }
+        }
+        .sheet(isPresented: $showPlan) { PlanWeekSheet(tasks: undated) }
     }
+
+    /// Open tasks with neither a date nor a lesson.
+    private var undated: [TaskRecord] { open.filter { $0.due == nil && $0.occurrenceID == nil } }
 
     /// Current day of every linked lesson (follows moves), resolved once for the whole list.
     private func linkedLessonDays(today: LocalDay) -> [UUID: LocalDay] {
