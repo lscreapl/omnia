@@ -41,6 +41,27 @@ import Testing
         #expect(plan.first?.body.hasSuffix("\nКарточки: 5 к повторению") == true)
     }
 
+    @Test func departureBeforeFirstLessonOfEachDay() throws {
+        let f = Fixture()
+        let all = lessons(f, days: 6)
+        let plan = ReminderPlanner.plan(lessons: all, homework: [], settings: ReminderSettings(departureEnabled: true),
+                                        now: at(monday, 0), calendar: calendar, travelMinutes: 40)
+        let departures = plan.filter { $0.kind == .departure }
+        let days = Set(all.filter { $0.occurrence.status == .scheduled }.map(\.day))
+        #expect(departures.count == days.count)
+        let first = try #require(all.filter { $0.day == monday }.min { $0.time.start < $1.time.start })
+        let r = try #require(departures.first)
+        #expect(r.title == "Пора выходить")
+        #expect(r.fireDate == first.day.date(at: first.time.start, calendar: calendar)!.addingTimeInterval(-2400))
+        #expect(r.body.hasPrefix("\(first.subject.displayShort) в \(first.time.start)"))
+    }
+
+    @Test func settingsWithoutCommuteDecode() throws {
+        let old = #"{"lessonsEnabled":true,"minutesBefore":5}"#
+        let s = try JSONDecoder().decode(ReminderSettings.self, from: Data(old.utf8))
+        #expect(!s.departureEnabled && s.minutesBefore == 5)
+    }
+
     @Test func disabledProducesNothing() {
         let f = Fixture()
         let plan = ReminderPlanner.plan(lessons: lessons(f), homework: [], settings: ReminderSettings(), now: at(monday, 0), calendar: calendar)

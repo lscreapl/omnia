@@ -61,3 +61,40 @@ import Testing
         #expect(ExamTickets.drillCandidate([a]) { map[$0] ?? [] } == nil)
     }
 }
+
+@Suite struct TicketAnswersTests {
+    @Test func parsesHeadingsAndKeepsNumberedListsInside() {
+        let text = """
+        Вот ответы:
+        ### 1
+        Производная — предел отношения.
+        1. Геометрический смысл
+        2. Физический смысл
+        ### 2. Интеграл
+        Первообразная функции.
+        **3.**
+        Ряд Тейлора.
+        Билет 4
+        """
+        let a = TicketAnswers.parse(text)
+        #expect(a[1]?.contains("2. Физический смысл") == true)
+        #expect(a[2] == "Первообразная функции.")
+        #expect(a[3] == "Ряд Тейлора.")
+        #expect(a[4] == nil && a.count == 3)
+    }
+
+    @Test func applyKeepsExistingAndMakesCardsOnce() {
+        let t = [ExamTicket(number: 1, title: "Производная"), ExamTicket(number: 2, title: "Интеграл", answer: "своё")]
+        let filled = TicketAnswers.apply([1: "предел", 2: "ИИ"], to: t)
+        #expect(filled[0].answer == "предел" && filled[1].answer == "своё")
+        let cards = TicketAnswers.flashcards(filled, existing: [Flashcard(front: "интеграл", back: "x")])
+        #expect(cards.map(\.front) == ["Производная"] && cards[0].back == "предел")
+        #expect(TicketAnswers.request(t) == "1. Производная\n2. Интеграл")
+    }
+
+    @Test func oldTicketsDecodeWithoutAnswer() throws {
+        let json = #"{"id":"8C1D7F0A-0000-4000-8000-000000000001","number":1,"title":"A","state":"new"}"#
+        let t = try JSONDecoder().decode(ExamTicket.self, from: Data(json.utf8))
+        #expect(t.answer == nil)
+    }
+}

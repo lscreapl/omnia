@@ -17,6 +17,8 @@ public struct ReminderSettings: Codable, Hashable, Sendable {
     /// Morning overview of the day: lessons, homework and tasks due.
     public var morningEnabled: Bool
     public var morningTime: TimeOfDay
+    /// "Пора выходить" before the first lesson of each day (travel time comes from weather settings).
+    public var departureEnabled: Bool
 
     public init(
         lessonsEnabled: Bool = false,
@@ -25,8 +27,10 @@ public struct ReminderSettings: Codable, Hashable, Sendable {
         homeworkDaysBefore: Int = 1,
         homeworkTime: TimeOfDay = TimeOfDay(hour: 19),
         morningEnabled: Bool = false,
-        morningTime: TimeOfDay = TimeOfDay(hour: 7, minute: 30)
+        morningTime: TimeOfDay = TimeOfDay(hour: 7, minute: 30),
+        departureEnabled: Bool = false
     ) {
+        self.departureEnabled = departureEnabled
         self.lessonsEnabled = lessonsEnabled
         self.minutesBefore = minutesBefore
         self.homeworkEnabled = homeworkEnabled
@@ -47,9 +51,10 @@ public struct ReminderSettings: Codable, Hashable, Sendable {
         homeworkTime = try c.decodeIfPresent(TimeOfDay.self, forKey: .homeworkTime) ?? d.homeworkTime
         morningEnabled = try c.decodeIfPresent(Bool.self, forKey: .morningEnabled) ?? d.morningEnabled
         morningTime = try c.decodeIfPresent(TimeOfDay.self, forKey: .morningTime) ?? d.morningTime
+        departureEnabled = try c.decodeIfPresent(Bool.self, forKey: .departureEnabled) ?? d.departureEnabled
     }
 
-    public var isAnyEnabled: Bool { lessonsEnabled || homeworkEnabled || morningEnabled }
+    public var isAnyEnabled: Bool { lessonsEnabled || homeworkEnabled || morningEnabled || departureEnabled }
 
     public static let minuteChoices = [0, 5, 10, 15, 20, 30, 45, 60, 90]
 }
@@ -72,7 +77,7 @@ public struct HomeworkItem: Hashable, Sendable {
 
 /// One local notification to schedule.
 public struct PlannedReminder: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable { case lesson, homework, morning, exam }
+    public enum Kind: String, Sendable { case lesson, homework, morning, exam, departure }
 
     /// Stable for identical content: changes whenever time or text changes,
     /// so the scheduler only touches what actually changed.
@@ -110,7 +115,8 @@ public enum ReminderPlanner {
         budget: Int = defaultBudget,
         weather: [LocalDay: String] = [:],
         morningExtras: [LocalDay: [String]] = [:],
-        subjectExtras: [UUID: String] = [:]
+        subjectExtras: [UUID: String] = [:],
+        travelMinutes: Int = 40
     ) -> [PlannedReminder] {
         var result: [PlannedReminder] = []
         let byID = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -123,6 +129,11 @@ public enum ReminderPlanner {
                 result.append(lessonReminder(lesson, fire: fire, minutesBefore: settings.minutesBefore,
                                              extra: subjectExtras[lesson.subject.id]))
             }
+        }
+
+        if settings.departureEnabled {
+            result += departureReminders(lessons: lessons, commute: travelMinutes, now: now,
+                                         calendar: calendar, weather: weather)
         }
 
         if settings.homeworkEnabled {
@@ -178,6 +189,24 @@ public enum ReminderPlanner {
             id: makeID(kind: .exam, entity: h.id, fire: fire, content: title + body),
             kind: .exam, fireDate: fire, title: title, body: body, threadID: "omnia.homework"
         )
+    }
+
+    /// "Пора выходить" before the first held lesson of each day.
+    static func departureReminders(lessons: [ResolvedLesson], commute: Int, now: Date, calendar: Calendar,
+                                   weather: [LocalDay: String]) -> [PlannedReminder] {
+        let held = lessons.filter { $0.occurrence.status == .scheduled }
+        let firsts = Dictionary(grouping: held, by: \.day).compactMapValues { $0.min { $0.time.start < $1.time.start } }
+        return firsts.values.sorted { $0.day < $1.day }.compactMap { l in
+            guard let start = l.day.date(at: l.time.start, calendar: calendar) else { return nil }
+            let fire = start.addingTimeInterval(TimeInterval(-60 * commute))
+            guard fire > now else { return nil }
+            var body = "\(l.subject.displayShort) в \(l.time.start)"
+            if let room = l.occurrence.room, !room.isEmpty { body += ", ауд. \(room)" }
+            if let w = weather[l.day] { body += "\n\(w)" }
+            let title = "Пора выходить"
+            return PlannedReminder(id: makeID(kind: .departure, entity: l.id, fire: fire, content: title + body),
+                                   kind: .departure, fireDate: fire, title: title, body: body, threadID: "omnia.lessons")
+        }
     }
 
     /// - Parameter extra: one more line about the subject ("Карточки: 5 к повторению").

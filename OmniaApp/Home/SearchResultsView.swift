@@ -55,7 +55,7 @@ struct SearchResultsView: View {
                 Section("Билеты") {
                     ForEach(foundTickets.prefix(30), id: \.ticket.id) { hit in
                         NavigationLink {
-                            ExamTicketsView(examID: hit.exam.id, examTitle: hit.exam.title, examDay: hit.exam.due)
+                            ExamTicketsView(examID: hit.exam.id, examTitle: hit.exam.title, examDay: hit.exam.due, subjectID: hit.exam.subjectID)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(hit.ticket.number). \(hit.ticket.title)").lineLimit(2)

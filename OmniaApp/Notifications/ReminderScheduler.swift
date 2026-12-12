@@ -59,12 +59,13 @@ final class ReminderScheduler {
                  extras: [LocalDay: [String]] = [:], subjectExtras: [UUID: String] = [:]) {
         let homework = Self.openHomework(context)
         let settings = settings
+        let travel = WeatherModel.shared.settings.travelMinutes
         work?.cancel()
         work = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             let planned = ReminderPlanner.plan(lessons: lessons, homework: homework, settings: settings, now: Date(), weather: weather,
-                                               morningExtras: extras, subjectExtras: subjectExtras)
+                                               morningExtras: extras, subjectExtras: subjectExtras, travelMinutes: travel)
             await apply(planned)
         }
     }

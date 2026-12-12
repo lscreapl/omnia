@@ -156,7 +156,7 @@ struct TaskRow: View {
         .sheet(isPresented: $showDetail) { TaskDetailSheet(task: task) }
         .sheet(isPresented: $showTickets) {
             NavigationStack {
-                ExamTicketsView(examID: task.id, examTitle: task.title, examDay: captionAndDay?.1)
+                ExamTicketsView(examID: task.id, examTitle: task.title, examDay: captionAndDay?.1, subjectID: task.subjectID)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { showTickets = false } } }
             }
         }
