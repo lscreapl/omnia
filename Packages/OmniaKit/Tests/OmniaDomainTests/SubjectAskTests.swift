@@ -29,3 +29,20 @@ import Testing
         #expect(SubjectAsk.ticketsText(t) == "1. Ряд:\nсумма\n2. Предел")
     }
 }
+
+@Suite struct ArchiveAskSourcesTests {
+    @Test func collectsNotesCardsAndTickets() throws {
+        var a = try ArchiveFixture.make()
+        let tt = try #require(a.activeTimetable)
+        let math = tt.subjects[0]
+        let monday = LocalDay(year: 2026, month: 12, day: 14)
+        var occ = try #require(ScheduleEngine.resolve(tt, stored: [], from: monday, through: monday).first).occurrence
+        occ.note = "Ряды Тейлора"
+        a.occurrences.append(occ)
+        a.tasks[2].subjectID = math.id
+        let sources = a.askSources(subjectID: math.id, today: monday)
+        #expect(sources.map(\.title) == ["Пара 14.12", "Карточки", "Билеты: Домашка"])
+        #expect(sources[0].text == "Ряды Тейлора" && sources[1].text == "sin' x — cos x")
+        #expect(a.askSources(subjectID: tt.subjects[1].id, today: monday).isEmpty)
+    }
+}

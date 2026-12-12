@@ -5,6 +5,8 @@ struct MacSettingsView: View {
     @Environment(ArchiveModel.self) private var model
     @State private var test: String?
     @State private var testing = false
+    @State private var groq = MacKeychain.get(MacSettingsView.groqKey) ?? ""
+    static let groqKey = "groq.apiKey"
 
     var body: some View {
         @Bindable var model = model
@@ -29,6 +31,15 @@ struct MacSettingsView: View {
                 Text("Свой сервер")
             } footer: {
                 Text("Тот же адрес и токен, что в настройках Omnia на телефоне. Mac проверяет сервер каждые две минуты.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                SecureField("Ключ Groq", text: $groq, prompt: Text("gsk_…"))
+                    .onChange(of: groq) { MacKeychain.set(groq, for: Self.groqKey) }
+            } header: {
+                Text("ИИ")
+            } footer: {
+                Text("Для «Спросить ИИ»: ответы и тесты по твоим конспектам. Ключ хранится в связке ключей этого Mac.")
                     .foregroundStyle(.secondary)
             }
         }
