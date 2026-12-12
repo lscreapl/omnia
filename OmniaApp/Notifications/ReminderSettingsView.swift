@@ -5,6 +5,7 @@ import OmniaDomain
 struct ReminderSettingsView: View {
     @Environment(ScheduleModel.self) private var schedule
     @Bindable private var reminders = ReminderScheduler.shared
+    @Bindable private var weather = WeatherModel.shared
     @AppStorage(LessonActivity.enabledKey) private var lessonActivity = true
 
     var body: some View {
@@ -28,11 +29,15 @@ struct ReminderSettingsView: View {
                         }
                     }
                 }
+                Toggle("Пора выходить", isOn: $reminders.settings.departureEnabled)
+                if reminders.settings.departureEnabled {
+                    Stepper("Дорога: \(weather.settings.travelMinutes) мин", value: $weather.settings.travelMinutes, in: 5...180, step: 5)
+                }
                 Toggle("Пара на экране блокировки", isOn: $lessonActivity)
             } header: {
                 Text("Пары")
             } footer: {
-                Text("Учитываются переносы и отмены. Во время пары на экране блокировки и в Dynamic Island видно аудиторию и сколько осталось до звонка.")
+                Text("Учитываются переносы и отмены. «Пора выходить» приходит перед первой парой дня, с погодой. Во время пары на экране блокировки и в Dynamic Island видно аудиторию и сколько осталось до звонка.")
             }
 
             Section {
@@ -78,6 +83,7 @@ struct ReminderSettingsView: View {
         .navigationTitle("Напоминания")
         .task { await reminders.updateAuthorization() }
         .onChange(of: lessonActivity) { LessonActivity.update() }
+        .onChange(of: weather.settings.travelMinutes) { schedule.refreshWidgets() }
         .onChange(of: reminders.settings) { old, new in
             Task {
                 if new.isAnyEnabled && !old.isAnyEnabled && reminders.authorization == .notDetermined {
