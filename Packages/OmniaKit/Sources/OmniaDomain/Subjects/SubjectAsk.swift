@@ -62,3 +62,33 @@ public enum SubjectAsk {
         }.joined(separator: "\n")
     }
 }
+
+public extension OmniaArchive {
+    /// A subject's material for AI questions (as on the phone): lesson notes newest first,
+    /// matching lecture recordings, flashcards and ticket outlines of exams for this subject.
+    func askSources(subjectID: UUID, today: LocalDay, daysBack: Int = 180) -> [SubjectAsk.Source] {
+        guard let tt = activeTimetable else { return [] }
+        let past = lessons(of: tt, from: today.adding(days: -daysBack), through: today)
+            .filter { $0.subject.id == subjectID }
+            .sorted { ($0.day, $0.time.start) > ($1.day, $1.time.start) }
+        var sources: [SubjectAsk.Source] = []
+        for l in past {
+            if let note = l.occurrence.note, !note.isEmpty {
+                sources.append(.init(title: "Пара \(l.day.day).\(String(format: "%02d", l.day.month))", text: note))
+            }
+        }
+        for rec in recordings.sorted(by: { $0.createdAt > $1.createdAt }) {
+            let start = rec.createdAt.addingTimeInterval(-rec.duration)
+            guard past.contains(where: { LectureMatcher.matches(start: start, end: rec.createdAt, lesson: $0) }),
+                  let text = rec.summary ?? rec.transcript else { continue }
+            sources.append(.init(title: "Запись «\(rec.title)»", text: text))
+        }
+        let subjectCards = cards[subjectID] ?? []
+        if !subjectCards.isEmpty { sources.append(.init(title: "Карточки", text: SubjectAsk.cardsText(subjectCards))) }
+        for exam in tasks where exam.subjectID == subjectID {
+            let list = tickets[exam.id] ?? []
+            if !list.isEmpty { sources.append(.init(title: "Билеты: \(exam.title)", text: SubjectAsk.ticketsText(list))) }
+        }
+        return sources
+    }
+}
