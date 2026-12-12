@@ -2,7 +2,7 @@ import Foundation
 import ActivityKit
 
 /// Live Activity of the current (or about to start) lesson. Shared by the app and the widget.
-nonisolated struct LessonActivityAttributes: ActivityAttributes {
+nonisolated struct LessonActivityAttributes: ActivityAttributes, Sendable {
     nonisolated struct ContentState: Codable, Hashable, Sendable {
         var start: Date
         var end: Date

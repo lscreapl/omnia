@@ -12,7 +12,7 @@ enum LessonActivity {
         UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
     }
 
-    struct Wanted: Sendable {
+    nonisolated struct Wanted: Sendable {
         var attributes: LessonActivityAttributes
         var state: LessonActivityAttributes.ContentState
     }
