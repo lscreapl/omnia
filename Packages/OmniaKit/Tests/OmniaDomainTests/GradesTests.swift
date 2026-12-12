@@ -44,4 +44,16 @@ import Testing
                                    from: day.adding(days: -6), through: day)
         #expect(recent.map(\.value) == [3])
     }
+
+    @Test func trend() {
+        let d0 = day.adding(days: -20), d1 = day.adding(days: -3)
+        let gs = [Grade(subjectID: sid, value: 3, day: d0), Grade(subjectID: sid, value: 5, day: d0),
+                  Grade(subjectID: sid, value: 5, day: d1, note: nil)]
+        let pts = GradeTrend.running(gs)
+        #expect(pts.map(\.day) == [d0, d1])
+        #expect(pts.map(\.average) == [4, 13.0 / 3])
+        let ch = GradeTrend.change(gs, today: day)
+        #expect(ch != nil && abs(ch! - (13.0 / 3 - 4)) < 1e-9)
+        #expect(GradeTrend.change([g(5)], today: day) == nil)
+    }
 }

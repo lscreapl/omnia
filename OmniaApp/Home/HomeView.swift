@@ -52,6 +52,11 @@ struct HomeView: View {
                         } label: {
                             Label("Оценки", systemImage: "graduationcap")
                         }
+                        NavigationLink {
+                            SemesterReportView()
+                        } label: {
+                            Label("Итоги семестра", systemImage: "doc.text.magnifyingglass")
+                        }
                     }
                     Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
                     NavigationLink {
