@@ -66,3 +66,14 @@ import Testing
         #expect(r.hasPrefix("Сводка:\nКратко\n\nТекст лекции:\n") && r.hasSuffix("…") && r.count < 1_100)
     }
 }
+
+@Suite struct TaskBreakdownTests {
+    @Test func parsesListDropsHeadingsAndKnownSteps() {
+        let reply = "Шаги:\n1. **Прочитать** условие.\n2) Найти формулы\n- Найти формулы\n3. Решить №1"
+        #expect(TaskBreakdown.parse(reply, existing: [Subtask(title: "решить №1")]) == ["Прочитать условие", "Найти формулы"])
+    }
+
+    @Test func requestSkipsEmptyParts() {
+        #expect(TaskBreakdown.request(title: "Курсовая", notes: " ", subject: "Физика", due: nil) == "Задача: Курсовая\nПредмет: Физика")
+    }
+}

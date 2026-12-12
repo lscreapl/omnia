@@ -44,3 +44,32 @@ public enum Subtasks {
         steps.map { Subtask(title: $0.title) }
     }
 }
+
+/// "Разбить на шаги": AI splits a task into small concrete steps.
+public enum TaskBreakdown {
+    public static let system = """
+    Ты помогаешь студенту начать работу над задачей. Разбей её на 3–7 небольших конкретных шагов, \
+    каждый на 15–60 минут, в порядке выполнения. Каждый шаг начинай с глагола, до 10 слов. \
+    Ответ — только список шагов, по одному в строке, без вступлений и пояснений.
+    """
+
+    public static func request(title: String, notes: String, subject: String?, due: String?) -> String {
+        var s = "Задача: \(title)"
+        if let subject, !subject.isEmpty { s += "\nПредмет: \(subject)" }
+        if let due, !due.isEmpty { s += "\nСрок: \(due)" }
+        let n = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty { s += "\nЗаметки: \(n)" }
+        return s
+    }
+
+    /// Steps from the reply (numbering, bullets and bold removed; at most 10; no repeats of existing).
+    public static func parse(_ reply: String, existing: [Subtask] = []) -> [String] {
+        let have = Set(existing.map { $0.title.lowercased() })
+        var seen = Set<String>()
+        return Subtasks.split(reply.replacingOccurrences(of: "**", with: ""))
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .;")) }
+            .filter { !$0.isEmpty && !$0.hasSuffix(":") && !have.contains($0.lowercased()) && seen.insert($0.lowercased()).inserted }
+            .prefix(10)
+            .map { $0 }
+    }
+}

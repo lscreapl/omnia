@@ -3,6 +3,7 @@ import SwiftData
 import Observation
 import OmniaData
 import OmniaDomain
+import OmniaServices
 
 /// Steps of each task. Kept beside the database (task id → steps) so no schema change is needed.
 @Observable
@@ -38,6 +39,8 @@ struct TaskDetailSheet: View {
     @State private var hasDue = false
     @State private var dueDate = Date()
     @State private var confirmDelete = false
+    @State private var breaking = false
+    @State private var breakError: String?
     private let store = TaskSubtaskStore.shared
 
     var body: some View {
@@ -75,6 +78,13 @@ struct TaskDetailSheet: View {
                             .labelStyle(.iconOnly)
                             .disabled(newStep.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
+                    if breaking {
+                        ProgressView("Разбиваю на шаги…")
+                    } else if steps.filter({ !$0.isDone }).count < 3 {
+                        Button("Разбить на шаги с ИИ", systemImage: "sparkles") { Task { await breakDown() } }
+                            .disabled(task.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if let breakError { Text(breakError).font(.caption).foregroundStyle(.red) }
                 } header: {
                     HStack {
                         Text("Шаги")
@@ -142,6 +152,29 @@ struct TaskDetailSheet: View {
         steps += titles.map { Subtask(title: $0) }
         newStep = ""
         saveSteps()
+    }
+
+    private func breakDown() async {
+        guard let key = Keychain.get(Keychain.Keys.groq), !key.isEmpty else {
+            breakError = "Добавь ключ Groq в настройках."
+            return
+        }
+        breaking = true
+        breakError = nil
+        defer { breaking = false }
+        let subject = task.subjectID.flatMap { schedule.active?.subject(id: $0)?.name }
+        let due = task.due.map { "\($0.day).\(String(format: "%02d", $0.month))" }
+        do {
+            let reply = try await GroqClient(apiKey: key).chat(
+                system: TaskBreakdown.system,
+                user: TaskBreakdown.request(title: task.title, notes: task.notes, subject: subject, due: due))
+            let titles = TaskBreakdown.parse(reply, existing: steps)
+            if titles.isEmpty { breakError = "ИИ не предложил новых шагов." }
+            steps += titles.map { Subtask(title: $0) }
+            saveSteps()
+        } catch {
+            breakError = "ИИ не ответил: \(error.localizedDescription)"
+        }
     }
 
     private func saveSteps() {
