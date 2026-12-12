@@ -9,6 +9,7 @@ import Testing
         let cards = Flashcards.parse("Производная sin x — cos x\nкот: cat\n\nбез ответа\nH2O - вода")
         #expect(cards.map(\.front) == ["Производная sin x", "кот", "H2O"])
         #expect(cards.map(\.back) == ["cos x", "cat", "вода"])
+        #expect(Flashcards.parse("Контрольная: принести калькулятор\nатом — частица", dashesOnly: true).map(\.front) == ["атом"])
     }
 
     @Test func leitner() {

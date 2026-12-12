@@ -69,17 +69,21 @@ struct TasksView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Задачи")
         .toolbar {
-            if !undated.isEmpty {
+            if !plannable.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Распланировать неделю", systemImage: "calendar.badge.plus") { showPlan = true }
                 }
             }
         }
-        .sheet(isPresented: $showPlan) { PlanWeekSheet(tasks: undated) }
+        .sheet(isPresented: $showPlan) { PlanWeekSheet(tasks: plannable) }
     }
 
-    /// Open tasks with neither a date nor a lesson.
-    private var undated: [TaskRecord] { open.filter { $0.due == nil && $0.occurrenceID == nil } }
+    /// What "Распланировать неделю" spreads out: undated tasks and own-dated ones that are overdue
+    /// (homework linked to a lesson keeps following its lesson).
+    private var plannable: [TaskRecord] {
+        let today = LocalDay.today()
+        return open.filter { $0.occurrenceID == nil && ($0.due.map { $0 < today } ?? true) }
+    }
 
     /// Current day of every linked lesson (follows moves), resolved once for the whole list.
     private func linkedLessonDays(today: LocalDay) -> [UUID: LocalDay] {

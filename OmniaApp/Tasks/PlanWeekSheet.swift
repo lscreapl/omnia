@@ -3,7 +3,7 @@ import SwiftData
 import OmniaData
 import OmniaDomain
 
-/// Preview of "Распланировать неделю": undated tasks spread over the lightest days.
+/// Preview of "Распланировать неделю": undated and overdue tasks spread over the lightest days.
 struct PlanWeekSheet: View {
     let tasks: [TaskRecord]
     @Environment(\.modelContext) private var context
@@ -26,7 +26,7 @@ struct PlanWeekSheet: View {
             .navigationTitle("План на неделю")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
-                Text("Задачи без срока разложены по дням, где меньше пар и дел.")
+                Text("Задачи без срока и просроченные разложены по дням, где меньше пар и дел.")
                     .font(.footnote).foregroundStyle(.secondary)
                     .padding()
             }
@@ -60,7 +60,7 @@ struct PlanWeekSheet: View {
         }
         let open = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone }))) ?? []
         var tasksPerDay: [LocalDay: Int] = [:]
-        for t in open { if let d = t.due { tasksPerDay[d, default: 0] += 1 } }
+        for t in open { if let d = t.due, d >= today { tasksPerDay[d, default: 0] += 1 } }
         let evening = Calendar.current.component(.hour, from: Date()) >= 18
         plan = WeekPlanner.plan(undated: tasks.map(\.id), today: today,
                                 lessonsPerDay: lessonsPerDay, tasksPerDay: tasksPerDay, includeToday: !evening)

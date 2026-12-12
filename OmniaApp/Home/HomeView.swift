@@ -569,6 +569,7 @@ struct FreeWindowCard: View {
     var drill: (exam: UpcomingExams.Entry, left: Int)? = nil
     let onStart: () -> Void
     @State private var showDrill = false
+    @State private var showCards = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -598,6 +599,20 @@ struct FreeWindowCard: View {
                 .buttonStyle(.bordered)
                 .fullScreenCover(isPresented: $showDrill) {
                     TicketDrillView(examID: drill.exam.id, examTitle: drill.exam.title)
+                }
+            }
+            let subject = window.next.subject
+            let dueCards = Flashcards.session(FlashcardStore.shared.cards(subjectID: subject.id), today: .today()).count
+            if dueCards > 0 {
+                Button {
+                    showCards = true
+                } label: {
+                    Label("Карточки «\(subject.displayShort)»: \(dueCards) к повторению", systemImage: "rectangle.stack")
+                        .lineLimit(1)
+                }
+                .buttonStyle(.bordered)
+                .fullScreenCover(isPresented: $showCards, onDismiss: { FlashcardStore.shared.refreshReminders() }) {
+                    FlashcardReviewView(subjectID: subject.id, title: subject.displayShort)
                 }
             }
         }

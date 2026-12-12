@@ -183,6 +183,25 @@ struct RecordingDetail: View {
                     }
                 }
             }
+            if let summary = recording.summary, let lesson {
+                let terms = newTerms(summary, subjectID: lesson.subject.id)
+                if !terms.isEmpty {
+                    Section {
+                        ForEach(terms) { card in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(card.front)
+                                Text(card.back).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Button("В карточки «\(lesson.subject.displayShort)»: \(terms.count)", systemImage: "rectangle.stack.badge.plus") {
+                            FlashcardStore.shared.add(terms, subjectID: lesson.subject.id)
+                            FlashcardStore.shared.refreshReminders()
+                        }
+                    } header: {
+                        Text("Термины")
+                    }
+                }
+            }
             if let t = recording.transcript {
                 Section("Текст") {
                     Text(t).textSelection(.enabled)
@@ -203,6 +222,12 @@ struct RecordingDetail: View {
         let start = end.addingTimeInterval(-recording.duration)
         let day = LocalDay(date: start)
         return LectureMatcher.lesson(start: start, end: end, in: schedule.lessons(from: day, through: LocalDay(date: end)))
+    }
+
+    /// Terms from the summary that aren't cards of the subject yet.
+    private func newTerms(_ summary: String, subjectID: UUID) -> [Flashcard] {
+        let existing = Set(FlashcardStore.shared.cards(subjectID: subjectID).map { $0.front.lowercased() })
+        return SummaryTerms.extract(summary).filter { !existing.contains($0.front.lowercased()) }
     }
 
     private func addTask(_ text: String) {
