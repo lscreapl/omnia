@@ -74,7 +74,9 @@ private struct MacPractice: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            if index < cards.count {
+            if cards.isEmpty {
+                ProgressView()
+            } else if index < cards.count {
                 let card = cards[index]
                 Text("\(index + 1) из \(cards.count)").foregroundStyle(.secondary)
                 Spacer()
