@@ -23,6 +23,7 @@ final class ExamTicketStore {
     func set(_ list: [ExamTicket], for id: UUID) {
         tickets[id] = list.isEmpty ? nil : list
         if let data = try? JSONEncoder().encode(tickets) { UserDefaults.standard.set(data, forKey: Self.key) }
+        AppEnvironment.model.schedule.refreshReminders()
     }
 
     func update(_ ticket: ExamTicket, in examID: UUID) {

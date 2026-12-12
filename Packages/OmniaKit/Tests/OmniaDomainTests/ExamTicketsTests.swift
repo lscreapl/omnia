@@ -34,4 +34,18 @@ import Testing
         #expect(ExamTickets.perDay(t, today: today, examDay: today.adding(days: 7)) == 5)
         #expect(ExamTickets.perDay(t, today: today, examDay: today) == 30)
     }
+
+    @Test func morning() throws {
+        let t = ExamTickets.make(from: (1...12).map { "q\($0)" }.joined(separator: "\n"))
+        let today = LocalDay(year: 2026, month: 12, day: 12)
+        let lines = ExamTickets.morningLines(examTitle: "Зачёт", tickets: t, examDay: today.adding(days: 3), today: today)
+        #expect(lines.count == 3)
+        #expect(lines[today] == "Билеты «Зачёт»: 4 на сегодня")
+        #expect(lines[today.adding(days: 2)] == "Билеты «Зачёт»: 12 на сегодня")
+        let s = ReminderSettings(morningEnabled: true)
+        let now = try #require(today.date(at: TimeOfDay(hour: 6)))
+        let planned = ReminderPlanner.plan(lessons: [], homework: [HomeworkItem(id: UUID(), title: "x", dueDay: today)],
+                                           settings: s, now: now, morningExtras: [today: [lines[today]!]])
+        #expect(planned.first?.body.contains("Билеты «Зачёт»: 4 на сегодня") == true)
+    }
 }

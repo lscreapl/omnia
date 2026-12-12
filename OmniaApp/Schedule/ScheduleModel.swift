@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import WidgetKit
+import SwiftData
 import OmniaDomain
 import OmniaData
 
@@ -42,7 +43,23 @@ final class ScheduleModel {
             for d in WeatherModel.shared.forecast?.daily ?? [] { weather[d.day] = d.briefRu }
         }
         ReminderScheduler.shared.refresh(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: ReminderPlanner.lessonHorizonDays)) : [],
-                                         context: repository.context, weather: weather)
+                                         context: repository.context, weather: weather, extras: ticketLines())
+    }
+
+    /// "Билеты «…»: N на сегодня" for the mornings before exams that have tickets.
+    private func ticketLines() -> [LocalDay: [String]] {
+        let store = ExamTicketStore.shared
+        guard !store.tickets.isEmpty else { return [:] }
+        let open = (try? repository.context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone }))) ?? []
+        var out: [LocalDay: [String]] = [:]
+        for t in open {
+            let tickets = store.tickets(for: t.id)
+            guard !tickets.isEmpty, let due = t.due else { continue }
+            for (day, line) in ExamTickets.morningLines(examTitle: t.title, tickets: tickets, examDay: due, today: .today()) {
+                out[day, default: []].append(line)
+            }
+        }
+        return out
     }
 
     func refreshWidgets() {
