@@ -10,6 +10,7 @@ struct OmniaWidgetsBundle: WidgetBundle {
         TasksWidget()
         ExamWidget()
         GradesWidget()
+        FlashcardsWidget()
         FocusLiveActivity()
         LessonLiveActivity()
     }

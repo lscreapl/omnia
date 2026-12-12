@@ -45,9 +45,9 @@ final class FlashcardStore {
         if let data = try? JSONEncoder().encode(cards) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 
-    /// Updates the morning summary's flashcard line (after a review or edit, not on every answer).
+    /// Updates the widget and the morning summary's flashcard line (after a review or edit, not on every answer).
     func refreshReminders() {
-        AppEnvironment.model.schedule.refreshReminders()
+        AppEnvironment.model.schedule.refreshWidgets()
     }
 }
 
