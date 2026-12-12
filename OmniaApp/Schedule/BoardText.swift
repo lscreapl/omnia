@@ -65,7 +65,7 @@ struct BoardTextSheet: View {
     }
 }
 
-struct RecognizedText: Identifiable {
+struct BoardTextResult: Identifiable {
     let text: String
     let id = UUID()
 }

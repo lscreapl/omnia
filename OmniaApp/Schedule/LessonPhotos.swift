@@ -169,7 +169,7 @@ struct LessonPhotosSection: View {
     var onAddToNote: ((String) -> Void)? = nil
     @State private var urls: [URL] = []
     @State private var recognizing = false
-    @State private var recognized: RecognizedText?
+    @State private var recognized: BoardTextResult?
     @State private var picked: [PhotosPickerItem] = []
     @State private var showCamera = false
 
@@ -188,7 +188,7 @@ struct LessonPhotosSection: View {
                     Task {
                         let text = await BoardText.recognize(photos)
                         recognizing = false
-                        recognized = RecognizedText(text: text.isEmpty ? "Текст не найден." : text)
+                        recognized = BoardTextResult(text: text.isEmpty ? "Текст не найден." : text)
                     }
                 } label: {
                     HStack {
