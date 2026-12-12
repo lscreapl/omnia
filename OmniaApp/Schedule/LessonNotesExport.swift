@@ -56,11 +56,11 @@ enum LessonNotesPDF {
         return url
     }
 
-    private static func attr(_ s: String, _ font: UIFont, _ color: UIColor = .black) -> NSAttributedString {
+    nonisolated private static func attr(_ s: String, _ font: UIFont, _ color: UIColor = .black) -> NSAttributedString {
         NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
     }
 
-    private static func pieces(_ s: NSAttributedString, width: CGFloat, maxHeight: CGFloat) -> [NSAttributedString] {
+    nonisolated private static func pieces(_ s: NSAttributedString, width: CGFloat, maxHeight: CGFloat) -> [NSAttributedString] {
         let h = s.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
         guard h > maxHeight / 3, s.length > 0 else { return [s] }
