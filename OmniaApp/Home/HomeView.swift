@@ -80,6 +80,18 @@ struct HomeView: View {
         }
     }
 
+    /// Evening look at tomorrow, once today's lessons are over.
+    private func tomorrowBrief(now: Date, digest: TodayDigest) -> TomorrowBrief? {
+        let today = LocalDay(date: now)
+        guard TomorrowBrief.isTime(now: TimeOfDay(date: now), todayLessons: schedule.lessons(from: today, through: today)) else {
+            return nil
+        }
+        let tomorrow = today.adding(days: 1)
+        let brief = TomorrowBrief.make(tomorrow: tomorrow, lessons: schedule.lessons(from: tomorrow, through: tomorrow),
+                                       homework: digest.tomorrow.map(\.task.title))
+        return brief.isEmpty ? nil : brief
+    }
+
     private var dashboard: some View {
         TimelineView(.everyMinute) { context in
             let digest = makeDigest(now: context.date)
@@ -101,6 +113,9 @@ struct HomeView: View {
                     }
                     if app.modules.isEnabled(.schedule), let lesson = unmarkedLesson(now: context.date) {
                         AttendancePromptCard(lesson: lesson)
+                    }
+                    if app.modules.isEnabled(.schedule), let brief = tomorrowBrief(now: context.date, digest: digest) {
+                        TomorrowCard(brief: brief)
                     }
                     if app.modules.isEnabled(.tasks),
                        digest.urgent.contains(where: { e in !digest.homeworkForNext.contains { $0.id == e.id } }) {
@@ -443,6 +458,33 @@ struct WeekReviewCard: View {
             ForEach(review.lines, id: \.self) { line in
                 Text(line).font(.subheadline)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// "Завтра": lessons, first room, homework due and things to bring.
+struct TomorrowCard: View {
+    let brief: TomorrowBrief
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Завтра, " + brief.day.weekday.fullRu.lowercased(), systemImage: "moon.stars")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            if let lessons = brief.lessonsLine {
+                Text(lessons).font(.headline)
+            } else {
+                Text("Пар нет").font(.headline)
+            }
+            if let first = brief.firstLine { Text(first).font(.subheadline) }
+            ForEach(brief.changes, id: \.self) { Text($0).font(.subheadline).foregroundStyle(.orange) }
+            if !brief.homework.isEmpty {
+                Text("Сдать: " + brief.homework.prefix(3).joined(separator: "; ") + (brief.homework.count > 3 ? "…" : ""))
+                    .font(.subheadline)
+            }
+            ForEach(brief.bring, id: \.self) { Label($0, systemImage: "bag").font(.subheadline) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
