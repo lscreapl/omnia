@@ -39,7 +39,7 @@ public enum Flashcards {
     /// `dashesOnly` skips "вопрос: ответ", for free text like lesson notes ("Контрольная: принести калькулятор").
     public static func parse(_ text: String, dashesOnly: Bool = false) -> [Flashcard] {
         let separators = dashesOnly ? ["\t", " — ", " – ", " - "] : ["\t", " — ", " – ", " - ", ": "]
-        text.split(whereSeparator: \.isNewline).compactMap { raw in
+        return text.split(whereSeparator: \.isNewline).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
             for sep in separators {
                 if let r = line.range(of: sep) {
