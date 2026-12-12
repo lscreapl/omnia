@@ -27,6 +27,7 @@ targets:
     sources:
       - path: OmniaApp
       - path: OmniaWidgets/NextLessonsView.swift
+      - path: OmniaWidgets/FocusActivityAttributes.swift
     dependencies:
       - package: OmniaKit
         product: OmniaDomain
@@ -71,6 +72,7 @@ targets:
           - group.com.lscreapl.omnia
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lscreapl.omnia
