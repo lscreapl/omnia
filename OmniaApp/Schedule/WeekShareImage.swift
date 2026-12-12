@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import OmniaDomain
 
 /// A week of lessons as one tidy picture, to send to a group chat.
