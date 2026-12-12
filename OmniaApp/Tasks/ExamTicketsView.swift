@@ -2,6 +2,7 @@ import SwiftUI
 import Observation
 import OmniaData
 import OmniaDomain
+import OmniaServices
 
 /// Exam tickets per exam task. Kept beside the database so no schema change is needed.
 @Observable
@@ -63,7 +64,12 @@ struct ExamTicketsView: View {
     let examID: UUID
     let examTitle: String
     let examDay: LocalDay?
+    var subjectID: UUID? = nil
+    @Environment(ScheduleModel.self) private var schedule
     private let store = ExamTicketStore.shared
+    @State private var answering: (done: Int, total: Int)?
+    @State private var aiMessage: String?
+    @State private var editing: ExamTicket?
     @State private var pasted = ""
     @State private var newTicket = ""
     @State private var showDrill = false
@@ -105,6 +111,7 @@ struct ExamTicketsView: View {
                     Button("Тренировка", systemImage: "rectangle.on.rectangle.angled") { showDrill = true }
                         .disabled(ExamTickets.next(tickets, after: nil, seed: 0) == nil)
                 }
+                answersSection(tickets)
                 Section {
                     ForEach(tickets) { t in
                         Button {
@@ -115,8 +122,16 @@ struct ExamTicketsView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Image(systemName: t.state.symbol).foregroundStyle(t.state.color)
                                 Text("\(t.number).").monospacedDigit().foregroundStyle(.secondary)
-                                Text(t.title).foregroundStyle(.primary)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(t.title).foregroundStyle(.primary)
+                                    if let a = t.answer, !a.isEmpty {
+                                        Text(a).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                                    }
+                                }
                             }
+                        }
+                        .contextMenu {
+                            Button(t.answer == nil ? "Написать ответ" : "Изменить ответ", systemImage: "square.and.pencil") { editing = t }
                         }
                     }
                     .onDelete { offsets in
@@ -137,8 +152,68 @@ struct ExamTicketsView: View {
         }
         .navigationTitle("Билеты")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing) { t in
+            TicketAnswerEditor(ticket: t) { store.update($0, in: examID) }
+        }
         .fullScreenCover(isPresented: $showDrill) {
             TicketDrillView(examID: examID, examTitle: examTitle)
+        }
+    }
+
+    @ViewBuilder
+    private func answersSection(_ tickets: [ExamTicket]) -> some View {
+        let missing = tickets.filter { $0.answer?.isEmpty ?? true }
+        let newCards = subjectID.map { TicketAnswers.flashcards(tickets, existing: FlashcardStore.shared.cards(subjectID: $0)) } ?? []
+        if !missing.isEmpty || !newCards.isEmpty || aiMessage != nil {
+            Section {
+                if let p = answering {
+                    ProgressView(value: Double(p.done), total: Double(max(p.total, 1))) {
+                        Text("ИИ пишет ответы: \(p.done) из \(p.total)")
+                    }
+                } else if !missing.isEmpty {
+                    Button("Ответы от ИИ", systemImage: "sparkles") { Task { await fillAnswers() } }
+                }
+                if !newCards.isEmpty, let sid = subjectID, answering == nil {
+                    Button("В карточки предмета (\(newCards.count))", systemImage: "rectangle.stack.badge.plus") {
+                        FlashcardStore.shared.add(newCards, subjectID: sid)
+                        FlashcardStore.shared.refreshReminders()
+                        aiMessage = "Добавлено \(RussianPlural.count(newCards.count, "карточка", "карточки", "карточек")): вопрос — ответ, повторение по расписанию."
+                    }
+                }
+            } footer: {
+                Text(aiMessage ?? "Краткий план ответа к каждому билету (ключ Groq из настроек). Ответ можно поправить долгим нажатием на билет.")
+            }
+        }
+    }
+
+    private func fillAnswers() async {
+        guard let key = Keychain.get(Keychain.Keys.groq), !key.isEmpty else {
+            aiMessage = "Добавь ключ Groq в настройках, чтобы ИИ написал ответы."
+            return
+        }
+        let missing = store.tickets(for: examID).filter { $0.answer?.isEmpty ?? true }
+        let subject = subjectID.flatMap { schedule.active?.subject(id: $0)?.name }
+        let system = TicketAnswers.system(examTitle: examTitle, subject: subject)
+        let client = GroqClient(apiKey: key)
+        answering = (0, missing.count)
+        aiMessage = nil
+        var failed = false
+        for start in stride(from: 0, to: missing.count, by: TicketAnswers.batchSize) {
+            let batch = Array(missing[start..<min(start + TicketAnswers.batchSize, missing.count)])
+            do {
+                let reply = try await client.chat(system: system, user: TicketAnswers.request(batch))
+                store.set(TicketAnswers.apply(TicketAnswers.parse(reply), to: store.tickets(for: examID)), for: examID)
+            } catch {
+                aiMessage = "ИИ не ответил: \(error.localizedDescription)"
+                failed = true
+                break
+            }
+            answering = (min(start + batch.count, missing.count), missing.count)
+        }
+        answering = nil
+        if !failed {
+            let left = store.tickets(for: examID).filter { $0.answer?.isEmpty ?? true }.count
+            aiMessage = left == 0 ? "Ответы готовы. Проверь их: ИИ может ошибаться." : "Без ответа осталось \(left). Можно запустить ещё раз."
         }
     }
 
@@ -160,6 +235,7 @@ struct TicketDrillView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var current: ExamTicket?
     @State private var shown = 0
+    @State private var revealed = false
 
     var body: some View {
         NavigationStack {
@@ -169,6 +245,18 @@ struct TicketDrillView: View {
                     Text("Билет \(t.number)").font(.headline).foregroundStyle(.secondary)
                     Text(t.title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                         .padding(.horizontal)
+                    if let a = t.answer, !a.isEmpty {
+                        if revealed {
+                            ScrollView {
+                                Text(a).font(.body).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.horizontal)
+                        } else {
+                            Button("Показать ответ", systemImage: "eye") { revealed = true }
+                                .buttonStyle(.bordered)
+                        }
+                    }
                     Spacer()
                     HStack(spacing: 12) {
                         Button { mark(.review) } label: {
@@ -210,6 +298,40 @@ struct TicketDrillView: View {
 
     private func pick(after id: UUID?) {
         shown += 1
+        revealed = false
         current = ExamTickets.next(store.tickets(for: examID), after: id, seed: Int.random(in: 0..<10_000) + shown)
+    }
+}
+
+/// Edit (or write) the answer outline of one ticket.
+private struct TicketAnswerEditor: View {
+    let ticket: ExamTicket
+    let onSave: (ExamTicket) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(ticket.title) {
+                    TextEditor(text: $text).frame(minHeight: 200)
+                }
+            }
+            .navigationTitle("Билет \(ticket.number)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") {
+                        var t = ticket
+                        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        t.answer = trimmed.isEmpty ? nil : trimmed
+                        onSave(t)
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { text = ticket.answer ?? "" }
+        }
     }
 }
