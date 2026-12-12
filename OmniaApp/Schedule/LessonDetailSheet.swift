@@ -80,6 +80,8 @@ struct LessonDetailSheet: View {
                 }
             }
 
+            PreviousLessonSection(lesson: lesson)
+
             Section("Посещаемость") {
                 HStack {
                     ForEach(AttendanceStatus.allCases, id: \.self) { status in
@@ -277,5 +279,36 @@ struct LessonDetailSheet: View {
         try? context.save()
         schedule.refreshWidgets()
         homework = ""
+    }
+}
+
+/// "С прошлой пары": the note, photos and homework of the subject's previous lesson,
+/// so getting ready for this one takes a glance.
+struct PreviousLessonSection: View {
+    let lesson: ResolvedLesson
+    @Environment(ScheduleModel.self) private var schedule
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        let around = schedule.lessons(from: lesson.day.adding(days: -21), through: lesson.day)
+        if let prev = LessonNeighbors.previous(before: lesson, in: around) {
+            let note = prev.occurrence.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let photos = LessonPhotoStore.photos(prev.id)
+            let pid = prev.id
+            let tasks = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { $0.occurrenceID == pid },
+                                                                        sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+            if !note.isEmpty || !photos.isEmpty || !tasks.isEmpty {
+                Section {
+                    if !note.isEmpty { Text(note) }
+                    if !photos.isEmpty { PhotoStrip(urls: photos) }
+                    ForEach(tasks) { task in
+                        Label(task.title, systemImage: task.isDone ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(task.isDone ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("С прошлой пары · " + String(format: "%02d.%02d", prev.day.day, prev.day.month))
+                }
+            }
+        }
     }
 }
