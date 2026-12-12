@@ -7,6 +7,7 @@ struct ScheduleScreen: View {
     @State private var firstVisible = LocalDay.today().adding(days: -1)
     @State private var selected: ResolvedLesson?
     @State private var sheet: Sheet?
+    @State private var poster: SharedImage?
 
     enum Sheet: String, Identifiable {
         case addLesson, importJSON, timetables, stats, bells, subjects, semester
@@ -42,7 +43,22 @@ struct ScheduleScreen: View {
             case .semester: SemesterEditor()
             }
         }
+        .sheet(item: $poster) { p in
+            ActivityView(items: [p.image])
+                .presentationDetents([.medium, .large])
+        }
         .onAppear { schedule.reload() }
+    }
+
+    /// The visible week (Monday to Sunday) as a picture.
+    private func shareWeek() {
+        guard let tt = schedule.active else { return }
+        let focus = dayCount == 3 ? firstVisible.adding(days: 1) : firstVisible
+        let monday = focus.mondayOfWeek
+        let lessons = schedule.lessons(from: monday, through: monday.adding(days: 6))
+        if let image = WeekPoster.image(title: tt.name, monday: monday, lessons: lessons) {
+            poster = SharedImage(image: image)
+        }
     }
 
     private func weekBar(_ tt: Timetable) -> some View {
@@ -102,6 +118,8 @@ struct ScheduleScreen: View {
                 Button("Даты семестра и выходные", systemImage: "calendar") { sheet = .semester }
                     .disabled(schedule.active == nil)
                 Button("Посещаемость", systemImage: "chart.bar") { sheet = .stats }
+                    .disabled(schedule.active == nil)
+                Button("Поделиться неделей картинкой", systemImage: "photo") { shareWeek() }
                     .disabled(schedule.active == nil)
                 Divider()
                 Button("Расписания", systemImage: "rectangle.stack") { sheet = .timetables }
