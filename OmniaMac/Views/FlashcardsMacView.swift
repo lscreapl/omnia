@@ -32,7 +32,7 @@ struct FlashcardsMacView: View {
                 if let id = subjectID ?? subjects.first?.id, let subject = subjects.first(where: { $0.id == id }) {
                     let cards = archive.cards[id] ?? []
                     if practising {
-                        MacPractice(cards: cards.shuffled(), title: subject.name) { practising = false }
+                        MacPractice(source: cards, title: subject.name) { practising = false }
                             .id(id)
                     } else {
                         List {
@@ -63,9 +63,11 @@ struct FlashcardsMacView: View {
 
 /// All cards of a subject in random order: Space shows the answer, ←/→ answer.
 private struct MacPractice: View {
-    let cards: [Flashcard]
+    let source: [Flashcard]
     let title: String
     let onDone: () -> Void
+    /// Shuffled once per session.
+    @State private var cards: [Flashcard] = []
     @State private var index = 0
     @State private var revealed = false
     @State private var knew = 0
@@ -103,6 +105,7 @@ private struct MacPractice: View {
         .padding(30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(title)
+        .onAppear { if cards.isEmpty { cards = source.shuffled() } }
     }
 
     private func next(_ didKnow: Bool) {
