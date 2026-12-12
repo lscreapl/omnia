@@ -42,7 +42,8 @@ enum ServerSync {
             focus: FocusModel.shared.log,
             steps: TaskSubtaskStore.shared.steps,
             tickets: ExamTicketStore.shared.tickets,
-            links: SubjectLinkStore.shared.links
+            links: SubjectLinkStore.shared.links,
+            cards: FlashcardStore.shared.cards
         )
     }
 
