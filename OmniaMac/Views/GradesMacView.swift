@@ -64,7 +64,9 @@ struct GradesMacView: View {
                                 }
                             }
                         }
-                        let extra = [s.hint, focus[subject.id].map { "фокус " + FocusStats.format(minutes: $0) }].compactMap { $0 }
+                        let cards = archive.cards[subject.id] ?? []
+                        let extra = [s.hint, focus[subject.id].map { "фокус " + FocusStats.format(minutes: $0) },
+                                     cards.isEmpty ? nil : Flashcards.caption(cards, today: LocalDay(date: archive.exportedAt))].compactMap { $0 }
                         if !extra.isEmpty {
                             Text(extra.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                         }

@@ -30,6 +30,8 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
     public var tickets: [UUID: [ExamTicket]]
     /// Links per subject id.
     public var links: [UUID: [SubjectLink]]
+    /// Flashcards per subject id.
+    public var cards: [UUID: [Flashcard]]
 
     public init(
         exportedAt: Date = Date(),
@@ -45,7 +47,8 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
         focus: [FocusSession] = [],
         steps: [UUID: [Subtask]] = [:],
         tickets: [UUID: [ExamTicket]] = [:],
-        links: [UUID: [SubjectLink]] = [:]
+        links: [UUID: [SubjectLink]] = [:],
+        cards: [UUID: [Flashcard]] = [:]
     ) {
         self.format = Self.formatID
         self.version = Self.currentVersion
@@ -63,11 +66,12 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
         self.steps = steps
         self.tickets = tickets
         self.links = links
+        self.cards = cards
     }
 
     // Missing arrays decode as empty, so older/partial archives still open.
     private enum CodingKeys: String, CodingKey {
-        case format, version, exportedAt, device, activeTimetableID, timetables, occurrences, attendance, tasks, inbox, recordings, grades, focus, steps, tickets, links
+        case format, version, exportedAt, device, activeTimetableID, timetables, occurrences, attendance, tasks, inbox, recordings, grades, focus, steps, tickets, links, cards
     }
 
     public init(from decoder: Decoder) throws {
@@ -88,6 +92,7 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
         steps = try c.decodeIfPresent([UUID: [Subtask]].self, forKey: .steps) ?? [:]
         tickets = try c.decodeIfPresent([UUID: [ExamTicket]].self, forKey: .tickets) ?? [:]
         links = try c.decodeIfPresent([UUID: [SubjectLink]].self, forKey: .links) ?? [:]
+        cards = try c.decodeIfPresent([UUID: [Flashcard]].self, forKey: .cards) ?? [:]
     }
 
     public struct AttendanceMark: Codable, Sendable, Hashable {

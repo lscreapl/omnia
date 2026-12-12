@@ -3,7 +3,7 @@ import SwiftData
 import OmniaDomain
 import OmniaData
 
-/// Search across modules from the home screen: tasks (and their steps), exam tickets, subject links,
+/// Search across modules from the home screen: tasks (and their steps), exam tickets, subject links, flashcards,
 /// inbox, recordings (with transcripts) and subjects.
 struct SearchResultsView: View {
     let query: String
@@ -23,6 +23,7 @@ struct SearchResultsView: View {
             ? tasks.filter { t in q.matches(t.title, t.notes) || steps.steps(for: t.id).contains { q.matches($0.title) } } : []
         let foundTickets = app.modules.isEnabled(.tasks) ? ticketHits(q) : []
         let foundLinks = app.modules.isEnabled(.schedule) ? linkHits(q) : []
+        let foundCards = app.modules.isEnabled(.schedule) ? cardHits(q) : []
         let foundInbox = app.modules.isEnabled(.inbox) ? inbox.filter { q.matches($0.text) } : []
         let foundRecs = app.modules.isEnabled(.voice)
             ? recordings.filter { q.matches($0.title, $0.folder, $0.summary, $0.transcript) } : []
@@ -77,6 +78,21 @@ struct SearchResultsView: View {
                     }
                 }
             }
+            if !foundCards.isEmpty {
+                Section("Карточки") {
+                    ForEach(foundCards.prefix(30), id: \.card.id) { hit in
+                        NavigationLink {
+                            FlashcardsListView(subjectID: hit.subject.id, subjectName: hit.subject.displayShort)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(hit.card.front).lineLimit(2)
+                                Text("\(hit.card.back) · \(hit.subject.displayShort)")
+                                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                    }
+                }
+            }
             if !foundInbox.isEmpty {
                 Section("Входящие") {
                     ForEach(foundInbox.prefix(30)) { item in
@@ -104,7 +120,7 @@ struct SearchResultsView: View {
                 }
             }
             if subjects.isEmpty && foundTasks.isEmpty && foundInbox.isEmpty && foundRecs.isEmpty
-                && foundTickets.isEmpty && foundLinks.isEmpty {
+                && foundTickets.isEmpty && foundLinks.isEmpty && foundCards.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
@@ -116,6 +132,15 @@ struct SearchResultsView: View {
         let store = ExamTicketStore.shared
         guard !store.tickets.isEmpty else { return [] }
         return tasks.flatMap { t in store.tickets(for: t.id).filter { q.matches($0.title) }.map { (exam: t, ticket: $0) } }
+    }
+
+    /// Flashcards whose question or answer matches.
+    private func cardHits(_ q: TextSearch) -> [(subject: Subject, card: Flashcard)] {
+        let store = FlashcardStore.shared
+        guard !store.cards.isEmpty else { return [] }
+        return (schedule.active?.subjects ?? []).flatMap { s in
+            store.cards(subjectID: s.id).filter { q.matches($0.front, $0.back) }.map { (subject: s, card: $0) }
+        }
     }
 
     /// Subject links whose title, address or subject matches.

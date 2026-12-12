@@ -47,6 +47,17 @@ struct TodayView: View {
                             .foregroundStyle(l.time.end <= now ? .secondary : .primary)
                     }
                 }
+                if TomorrowBrief.isTime(now: now, todayLessons: todays) {
+                    let brief = TomorrowBrief.make(tomorrow: today.adding(days: 1), lessons: lessons, homework: [])
+                    if let line = brief.lessonsLine {
+                        Section("Пары завтра") {
+                            Text(line).font(.headline)
+                            if let first = brief.firstLine { Text(first) }
+                            ForEach(brief.changes, id: \.self) { Text($0).foregroundStyle(.orange) }
+                            ForEach(brief.bring, id: \.self) { Label($0, systemImage: "bag") }
+                        }
+                    }
+                }
                 taskSection("Просрочено", digest.overdue, red: true)
                 taskSection("Сегодня", digest.today)
                 taskSection("Завтра", digest.tomorrow)

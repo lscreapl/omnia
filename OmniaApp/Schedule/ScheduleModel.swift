@@ -43,7 +43,15 @@ final class ScheduleModel {
             for d in WeatherModel.shared.forecast?.daily ?? [] { weather[d.day] = d.briefRu }
         }
         ReminderScheduler.shared.refresh(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: ReminderPlanner.lessonHorizonDays)) : [],
-                                         context: repository.context, weather: weather, extras: ticketLines())
+                                         context: repository.context, weather: weather, extras: morningExtras())
+    }
+
+    /// Exam tickets and flashcards due, for the morning summary.
+    private func morningExtras() -> [LocalDay: [String]] {
+        var out = ticketLines()
+        let cards = FlashcardStore.shared.cards.values.flatMap { $0 }
+        for (day, line) in Flashcards.morningLines(cards, today: .today()) { out[day, default: []].append(line) }
+        return out
     }
 
     /// "Билеты «…»: N на сегодня" for the mornings before exams that have tickets.
