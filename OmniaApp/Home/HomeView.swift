@@ -280,10 +280,7 @@ struct UrgentTasksCard: View {
 
     private func complete(_ id: UUID) {
         guard let t = tasks.first(where: { $0.id == id }) else { return }
-        t.isDone = true
-        t.completedAt = Date()
-        try? context.save()
-        schedule.refreshWidgets()
+        TaskCompletion.setDone(true, t, schedule: schedule, context: context)
     }
 }
 

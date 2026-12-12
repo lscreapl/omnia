@@ -105,10 +105,7 @@ struct TaskRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Button {
-                task.isDone.toggle()
-                task.completedAt = task.isDone ? Date() : nil
-                try? context.save()
-                schedule.refreshWidgets()
+                TaskCompletion.toggle(task, schedule: schedule, context: context)
             } label: {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
@@ -118,7 +115,14 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone)
                 if let cd = captionAndDay {
-                    Text(cd.0).font(.caption)
+                    Group {
+                        if repeatRule != nil {
+                            Text("\(Image(systemName: "repeat")) \(cd.0)")
+                        } else {
+                            Text(cd.0)
+                        }
+                    }
+                    .font(.caption)
                         .foregroundStyle(!task.isDone && (cd.1.map { $0 < LocalDay.today() } ?? false) ? Color.red : Color.secondary)
                 }
             }
@@ -142,6 +146,24 @@ struct TaskRow: View {
                         Button("Без срока", systemImage: "calendar.badge.minus") { reschedule(to: nil) }
                     }
                 }
+                Menu {
+                    ForEach(Recurrence.allCases.filter { $0 != .nextLesson || task.subjectID != nil }, id: \.self) { r in
+                        Button {
+                            TaskRecurrenceStore.shared.set(r, for: task.id)
+                            if task.due == nil && task.occurrenceID == nil {
+                                if r == .nextLesson, let l = nextLessonAny { link(to: l) }
+                                else { task.due = r.next(after: nil, today: LocalDay.today().adding(days: -1)); save() }
+                            }
+                        } label: {
+                            if repeatRule == r { Label(r.titleRu, systemImage: "checkmark") } else { Text(r.titleRu) }
+                        }
+                    }
+                    if repeatRule != nil {
+                        Button("Не повторять", role: .destructive) { TaskRecurrenceStore.shared.set(nil, for: task.id) }
+                    }
+                } label: {
+                    Label("Повторять", systemImage: "repeat")
+                }
                 FocusStartMenu(title: task.title, subjectID: task.subjectID, taskID: task.id) { showFocus = true }
                 if UpcomingExams.isExam(task.title), let day = captionAndDay?.1, day > LocalDay.today() {
                     Button("Спланировать подготовку", systemImage: "list.bullet.clipboard") { prepDay = PrepTarget(day: day) }
@@ -152,6 +174,12 @@ struct TaskRow: View {
         .sheet(item: $prepDay) { target in
             ExamPrepSheet(exam: task, examDay: target.day)
         }
+    }
+
+    private var repeatRule: Recurrence? { TaskRecurrenceStore.shared.rule(for: task.id) }
+
+    private var nextLessonAny: ResolvedLesson? {
+        task.subjectID.flatMap { schedule.nextLesson(subjectID: $0) }
     }
 
     /// The subject's next lesson after now (if the task has a subject and it isn't already linked to it).
