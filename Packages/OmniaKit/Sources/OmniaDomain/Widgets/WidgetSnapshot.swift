@@ -15,6 +15,67 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     public var tasks: [TaskLine]?
     /// Average mark per subject (nil in snapshots from older app versions).
     public var grades: [GradeLine]?
+    /// Flashcards due today and tomorrow (nil in snapshots from older app versions).
+    public var cards: CardsInfo?
+
+    /// Flashcards to review, for the "Карточки" widget. Covers `day` and the day after,
+    /// so the widget stays right after midnight without the app.
+    public struct CardsInfo: Codable, Sendable, Hashable {
+        public struct Line: Codable, Sendable, Hashable, Identifiable {
+            public var id: UUID
+            public var front: String
+            public var shortTitle: String
+            public var colorHex: String
+            public var dueDayNumber: Int
+
+            public init(id: UUID, front: String, shortTitle: String, colorHex: String, dueDayNumber: Int) {
+                self.id = id
+                self.front = front
+                self.shortTitle = shortTitle
+                self.colorHex = colorHex
+                self.dueDayNumber = dueDayNumber
+            }
+        }
+
+        public var dayNumber: Int
+        public var dueToday: Int
+        public var dueTomorrow: Int
+        /// A few due cards, earliest first.
+        public var lines: [Line]
+
+        public init(day: LocalDay, dueToday: Int, dueTomorrow: Int, lines: [Line]) {
+            self.dayNumber = day.dayNumber
+            self.dueToday = dueToday
+            self.dueTomorrow = dueTomorrow
+            self.lines = lines
+        }
+
+        /// nil when there are no cards at all.
+        public static func make(subjects: [Subject], cards: [UUID: [Flashcard]], today: LocalDay, sample: Int = 8) -> CardsInfo? {
+            let all = subjects.flatMap { s in (cards[s.id] ?? []).map { (s, $0) } }
+            guard !all.isEmpty else { return nil }
+            let tomorrow = today.adding(days: 1)
+            let soon = all.filter { $0.1.isDue(today: tomorrow) }
+                .map { s, c in
+                    Line(id: c.id, front: c.front, shortTitle: s.displayShort, colorHex: s.colorHex,
+                         dueDayNumber: min(c.dueDayNumber ?? today.dayNumber, tomorrow.dayNumber))
+                }
+                .sorted { ($0.dueDayNumber, $0.shortTitle) < ($1.dueDayNumber, $1.shortTitle) }
+            let dueToday = soon.filter { $0.dueDayNumber <= today.dayNumber }.count
+            return CardsInfo(day: today, dueToday: dueToday, dueTomorrow: soon.count, lines: Array(soon.prefix(sample)))
+        }
+
+        /// Due count on `day` (the snapshot's day or the next one); nil further ahead.
+        public func dueCount(on day: LocalDay) -> Int? {
+            switch day.dayNumber - dayNumber {
+            case ...0: dueToday
+            case 1: dueTomorrow
+            default: nil
+            }
+        }
+
+        public func lines(on day: LocalDay) -> [Line] { lines.filter { $0.dueDayNumber <= day.dayNumber } }
+    }
 
     /// One subject's marks for the grades widget.
     public struct GradeLine: Codable, Sendable, Hashable, Identifiable {
@@ -115,8 +176,10 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     }
 
     public init(version: Int = WidgetSnapshot.currentVersion, generatedAt: Date, timetableName: String?,
-                scheduleEnabled: Bool, lessons: [Lesson], tasks: [TaskLine]? = nil, grades: [GradeLine]? = nil) {
+                scheduleEnabled: Bool, lessons: [Lesson], tasks: [TaskLine]? = nil, grades: [GradeLine]? = nil,
+                cards: CardsInfo? = nil) {
         self.grades = grades
+        self.cards = cards
         self.version = version
         self.generatedAt = generatedAt
         self.timetableName = timetableName
@@ -137,6 +200,7 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
         homework: [UUID: Int] = [:],
         tasks: [HomeworkItem] = [],
         grades: [Grade] = [],
+        flashcards: [UUID: [Flashcard]] = [:],
         now: Date = Date()
     ) -> WidgetSnapshot {
         guard let tt = timetable else {
@@ -160,7 +224,8 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
                             subject: l?.subject.displayShort, colorHex: l?.subject.colorHex)
         }
         return WidgetSnapshot(generatedAt: now, timetableName: tt.name, scheduleEnabled: scheduleEnabled, lessons: lessons, tasks: lines,
-                              grades: GradeLine.make(subjects: tt.subjects, grades: grades))
+                              grades: GradeLine.make(subjects: tt.subjects, grades: grades),
+                              cards: CardsInfo.make(subjects: tt.subjects, cards: flashcards, today: today))
     }
 
     /// Lessons that haven't ended yet at `day`/`time`, cancelled ones excluded.

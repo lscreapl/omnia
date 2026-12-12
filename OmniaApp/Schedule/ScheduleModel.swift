@@ -82,7 +82,8 @@ final class ScheduleModel {
     }
 
     func refreshWidgets() {
-        repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled, grades: GradeStore.shared.grades)
+        repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled, grades: GradeStore.shared.grades,
+                                        flashcards: FlashcardStore.shared.cards)
         WidgetCenter.shared.reloadAllTimelines()
         LessonActivity.update()
         refreshReminders()

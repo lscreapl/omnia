@@ -17,6 +17,7 @@ struct SubjectDetailView: View {
     @State private var showFocus = false
     @State private var photoRevision = 0
     @State private var termPDF: SharedFile?
+    @State private var askSources: [SubjectAsk.Source]?
 
     var body: some View {
         if let subject = schedule.active?.subject(id: subjectID) {
@@ -66,6 +67,9 @@ struct SubjectDetailView: View {
                     LabeledContent("Фокус за неделю", value: FocusStats.format(minutes: focused))
                 }
                 FocusStartMenu(title: subject.name, subjectID: subject.id) { showFocus = true }
+                Button("Спросить по конспектам", systemImage: "sparkles") {
+                    askSources = askMaterial(past: past, lectures: lectures)
+                }
             }
 
             SubjectGradesSection(subjectID: subjectID)
@@ -147,6 +151,32 @@ struct SubjectDetailView: View {
         .sheet(item: $termPDF) { file in
             ActivityView(items: [file.url])
         }
+        .sheet(isPresented: Binding { askSources != nil } set: { if !$0 { askSources = nil } }) {
+            SubjectAskSheet(subjectName: subject.name, sources: askSources ?? [])
+        }
+    }
+
+    /// The subject's own material for AI questions, newest first.
+    private func askMaterial(past: [ResolvedLesson], lectures: [RecordingRecord]) -> [SubjectAsk.Source] {
+        var sources: [SubjectAsk.Source] = []
+        for l in past.sorted(by: { ($0.day, $0.time.start) > ($1.day, $1.time.start) }) {
+            if let note = l.occurrence.note, !note.isEmpty {
+                sources.append(.init(title: "Пара \(l.day.day).\(String(format: "%02d", l.day.month))", text: note))
+            }
+        }
+        for rec in lectures {
+            if let text = rec.summary ?? rec.transcript {
+                sources.append(.init(title: "Запись «\(rec.title)»", text: text))
+            }
+        }
+        let cards = FlashcardStore.shared.cards(subjectID: subjectID)
+        if !cards.isEmpty { sources.append(.init(title: "Карточки", text: SubjectAsk.cardsText(cards))) }
+        let all = (try? context.fetch(FetchDescriptor<TaskRecord>())) ?? []
+        for exam in all where exam.subjectID == subjectID {
+            let tickets = ExamTicketStore.shared.tickets(for: exam.id)
+            if !tickets.isEmpty { sources.append(.init(title: "Билеты: \(exam.title)", text: SubjectAsk.ticketsText(tickets))) }
+        }
+        return sources
     }
 
     /// Every held lesson that has anything in it, oldest first, in one PDF.
