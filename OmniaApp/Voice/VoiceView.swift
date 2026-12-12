@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import OmniaData
 import OmniaDomain
+import OmniaServices
 
 struct VoiceView: View {
     @Environment(\.modelContext) private var context
@@ -132,6 +133,11 @@ struct RecordingDetail: View {
     @Environment(\.modelContext) private var context
     @Environment(ScheduleModel.self) private var schedule
     @State private var added: Set<String> = []
+    @State private var aiCards: [Flashcard] = []
+    @State private var aiSelected: Set<UUID> = []
+    @State private var aiBusy = false
+    @State private var aiMessage: String?
+    @State private var pickedSubjectID: UUID?
 
     var body: some View {
         List {
@@ -203,6 +209,7 @@ struct RecordingDetail: View {
                 }
             }
             if let t = recording.transcript {
+                lectureCardsSection(transcript: t)
                 Section("Текст") {
                     Text(t).textSelection(.enabled)
                     Button("Во «Входящие»", systemImage: "tray.and.arrow.down") {
@@ -214,6 +221,81 @@ struct RecordingDetail: View {
         }
         .navigationTitle(recording.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// "Карточки по лекции": AI question → answer cards for the lesson's subject (or a picked one).
+    @ViewBuilder
+    private func lectureCardsSection(transcript: String) -> some View {
+        let subjects = schedule.active?.subjects ?? []
+        let subjectID = lesson?.subject.id ?? pickedSubjectID
+        Section {
+            if lesson == nil, !subjects.isEmpty {
+                Picker("Предмет", selection: $pickedSubjectID) {
+                    Text("Выбрать").tag(UUID?.none)
+                    ForEach(subjects) { Text($0.name).tag(UUID?.some($0.id)) }
+                }
+            }
+            if aiBusy {
+                ProgressView("Составляю карточки…")
+            } else if aiCards.isEmpty {
+                Button("Сделать карточки по лекции", systemImage: "sparkles") {
+                    Task { await makeCards(transcript: transcript, subjectID: subjectID) }
+                }
+                .disabled(subjectID == nil)
+            } else {
+                ForEach(aiCards) { card in
+                    Button {
+                        if aiSelected.contains(card.id) { aiSelected.remove(card.id) } else { aiSelected.insert(card.id) }
+                    } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Image(systemName: aiSelected.contains(card.id) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(aiSelected.contains(card.id) ? Color.accentColor : .secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(card.front).foregroundStyle(.primary)
+                                Text(card.back).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                if let subjectID {
+                    Button("Добавить выбранные: \(aiSelected.count)", systemImage: "rectangle.stack.badge.plus") {
+                        let chosen = aiCards.filter { aiSelected.contains($0.id) }
+                        FlashcardStore.shared.add(chosen, subjectID: subjectID)
+                        FlashcardStore.shared.refreshReminders()
+                        aiMessage = "Добавлено \(RussianPlural.count(chosen.count, "карточка", "карточки", "карточек")). Первое повторение — сегодня."
+                        aiCards = []
+                        aiSelected = []
+                    }
+                    .disabled(aiSelected.isEmpty)
+                }
+            }
+        } header: {
+            Text("Карточки по лекции")
+        } footer: {
+            Text(aiMessage ?? "ИИ составит вопросы и ответы по тексту записи; лишние можно снять перед добавлением.")
+        }
+    }
+
+    private func makeCards(transcript: String, subjectID: UUID?) async {
+        guard let subjectID else { return }
+        guard let key = Keychain.get(Keychain.Keys.groq), !key.isEmpty else {
+            aiMessage = "Добавь ключ Groq в настройках."
+            return
+        }
+        aiBusy = true
+        aiMessage = nil
+        defer { aiBusy = false }
+        do {
+            let reply = try await GroqClient(apiKey: key).chat(
+                system: LectureCards.system,
+                user: LectureCards.request(transcript: transcript, summary: recording.summary))
+            let cards = LectureCards.parse(reply, existing: FlashcardStore.shared.cards(subjectID: subjectID))
+            if cards.isEmpty { aiMessage = "Новых карточек не нашлось. Попробуй ещё раз." }
+            aiCards = cards
+            aiSelected = Set(cards.map(\.id))
+        } catch {
+            aiMessage = "ИИ не ответил: \(error.localizedDescription)"
+        }
     }
 
     /// The lesson this recording was made in (matched by time).
