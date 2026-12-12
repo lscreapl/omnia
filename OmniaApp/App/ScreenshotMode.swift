@@ -48,6 +48,10 @@ enum ScreenshotMode {
         // A moved lesson and some attendance so the timetable shows those states.
         let past = schedule.lessons(from: today.adding(days: -7), through: today.adding(days: -1))
         for (i, l) in past.enumerated() { schedule.mark(l, i % 5 == 3 ? .absent : .present) }
+        if FlashcardStore.shared.cards.isEmpty, let chinese = schedule.active?.subjects.first(where: { $0.name.hasPrefix("Китай") }) {
+            FlashcardStore.shared.add(Flashcards.parse("你好 — привет\n谢谢 — спасибо\n学生 — студент\n老师 — учитель"),
+                                      subjectID: chinese.id)
+        }
         if GradeStore.shared.grades.isEmpty {
             for (i, l) in past.prefix(6).enumerated() { GradeStore.shared.toggle(value: [5, 4, 5, 3, 4, 5][i], lesson: l) }
         }

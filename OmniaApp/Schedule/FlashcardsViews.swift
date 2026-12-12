@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import Observation
 import OmniaDomain
 
@@ -90,6 +91,8 @@ struct FlashcardsListView: View {
     let subjectName: String
     private var store: FlashcardStore { .shared }
     @State private var adding = false
+    @State private var importing = false
+    @State private var imported: Int?
 
     var body: some View {
         let cards = store.cards(subjectID: subjectID)
@@ -115,9 +118,33 @@ struct FlashcardsListView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Добавить", systemImage: "plus") { adding = true }
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Импорт из файла (Anki, Quizlet)", systemImage: "square.and.arrow.down") { importing = true }
+            }
+            if !cards.isEmpty {
+                ToolbarItem(placement: .secondaryAction) {
+                    ShareLink(item: Flashcards.export(cards), preview: SharePreview("Карточки: \(subjectName)")) {
+                        Label("Поделиться списком", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
         }
         .sheet(isPresented: $adding) {
             AddFlashcardsSheet(subjectID: subjectID)
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .commaSeparatedText, .tabSeparatedText]) { result in
+            guard case .success(let url) = result else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+            let existing = Set(cards.map { $0.front.lowercased() })
+            let new = Flashcards.parse(text).filter { !existing.contains($0.front.lowercased()) }
+            store.add(new, subjectID: subjectID)
+            store.refreshReminders()
+            imported = new.count
+        }
+        .alert("Добавлено карточек: \(imported ?? 0)", isPresented: Binding { imported != nil } set: { if !$0 { imported = nil } }) {
+            Button("OK") { imported = nil }
         }
     }
 }

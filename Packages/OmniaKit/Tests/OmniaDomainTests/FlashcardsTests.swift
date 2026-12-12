@@ -12,6 +12,12 @@ import Testing
         #expect(Flashcards.parse("Контрольная: принести калькулятор\nатом — частица", dashesOnly: true).map(\.front) == ["атом"])
     }
 
+    @Test func exportRoundTrip() {
+        let cards = Flashcards.parse("кот\tcat\ndog;собака")
+        #expect(cards.map(\.back) == ["cat", "собака"])
+        #expect(Flashcards.parse(Flashcards.export(cards)).map(\.front) == ["кот", "dog"])
+    }
+
     @Test func leitner() {
         var c = Flashcard(front: "a", back: "b")
         #expect(c.isDue(today: today))

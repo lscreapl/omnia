@@ -130,6 +130,10 @@ struct HomeView: View {
                         }
                     }
                     if app.modules.isEnabled(.schedule) {
+                        let due = dueFlashcards(today: LocalDay(date: context.date))
+                        if !due.isEmpty { FlashcardsDueCard(items: due) }
+                    }
+                    if app.modules.isEnabled(.schedule) {
                         let weak = subjectsNeedingAttention(today: LocalDay(date: context.date))
                         if !weak.isEmpty { SubjectHealthCard(items: weak) }
                     }
@@ -170,6 +174,16 @@ struct HomeView: View {
         let exams = UpcomingExams.find(openTasks.map { (id: $0.id, title: $0.title, due: $0.due) },
                                        today: today, horizon: 21, limit: 5)
         return ExamTickets.drillCandidate(exams) { ExamTicketStore.shared.tickets(for: $0) }
+    }
+
+    /// Subjects with flashcards due today, most first.
+    private func dueFlashcards(today: LocalDay) -> [(subject: Subject, count: Int)] {
+        let store = FlashcardStore.shared
+        guard !store.cards.isEmpty else { return [] }
+        return (schedule.active?.subjects ?? [])
+            .map { (subject: $0, count: Flashcards.session(store.cards(subjectID: $0.id), today: today, limit: 999).count) }
+            .filter { $0.count > 0 }
+            .sorted { ($0.count, $1.subject.name) > ($1.count, $0.subject.name) }
     }
 
     /// Subjects with low attendance, weak marks or overdue homework.
@@ -489,6 +503,39 @@ struct TomorrowCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// "Карточки на сегодня": one tap per subject starts its review.
+struct FlashcardsDueCard: View {
+    let items: [(subject: Subject, count: Int)]
+    @State private var reviewing: Subject?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Карточки на сегодня", systemImage: "rectangle.stack")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(items.prefix(4), id: \.subject.id) { item in
+                Button {
+                    reviewing = item.subject
+                } label: {
+                    HStack {
+                        Circle().fill(Color(hex: item.subject.colorHex)).frame(width: 8, height: 8)
+                        Text(item.subject.displayShort).foregroundStyle(.primary)
+                        Spacer()
+                        Text("\(item.count)").monospacedDigit().foregroundStyle(.secondary)
+                        Image(systemName: "play.fill").font(.caption).foregroundStyle(.tint)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .fullScreenCover(item: $reviewing, onDismiss: { FlashcardStore.shared.refreshReminders() }) { subject in
+            FlashcardReviewView(subjectID: subject.id, title: subject.displayShort)
+        }
     }
 }
 
