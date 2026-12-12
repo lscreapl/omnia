@@ -86,6 +86,8 @@ struct LessonDetailSheet: View {
                 }
             }
 
+            LessonPhotosSection(lessonID: lesson.id)
+
             Section("Оценка") {
                 LessonGradeRow(lesson: lesson)
             }
