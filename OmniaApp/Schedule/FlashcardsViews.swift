@@ -42,7 +42,11 @@ final class FlashcardStore {
     private func set(_ list: [Flashcard], subjectID: UUID) {
         cards[subjectID] = list.isEmpty ? nil : list
         if let data = try? JSONEncoder().encode(cards) { UserDefaults.standard.set(data, forKey: Self.key) }
-        Task { @MainActor in AppEnvironment.model.schedule.refreshReminders() }
+    }
+
+    /// Updates the morning summary's flashcard line (after a review or edit, not on every answer).
+    func refreshReminders() {
+        AppEnvironment.model.schedule.refreshReminders()
     }
 }
 
@@ -75,7 +79,7 @@ struct SubjectFlashcardsSection: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $reviewing) {
+        .fullScreenCover(isPresented: $reviewing, onDismiss: { store.refreshReminders() }) {
             FlashcardReviewView(subjectID: subjectID, title: subjectName)
         }
     }
@@ -152,6 +156,7 @@ struct AddFlashcardsSheet: View {
                         let b = back.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !f.isEmpty && !b.isEmpty { new.insert(Flashcard(front: f, back: b), at: 0) }
                         FlashcardStore.shared.add(new, subjectID: subjectID)
+                        FlashcardStore.shared.refreshReminders()
                         dismiss()
                     }
                     .disabled(parsed.isEmpty && (front.trimmingCharacters(in: .whitespaces).isEmpty
