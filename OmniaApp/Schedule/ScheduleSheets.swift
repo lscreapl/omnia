@@ -1,8 +1,11 @@
 import SwiftUI
+import PhotosUI
 import UniformTypeIdentifiers
 import OmniaDomain
+import OmniaData
+import OmniaServices
 
-/// Paste JSON from any chatbot, or open a .json file. "Инфо" copies the instructions for the AI.
+/// Import a timetable: from a photo (on-device OCR, then Groq), from any chatbot's JSON, or from a .json file.
 struct ImportSheet: View {
     @Environment(ScheduleModel.self) private var schedule
     @Environment(\.dismiss) private var dismiss
@@ -10,10 +13,36 @@ struct ImportSheet: View {
     @State private var message: String?
     @State private var showFile = false
     @State private var copied = false
+    @State private var photo: PhotosPickerItem?
+    @State private var showCamera = false
+    @State private var reading = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    HStack {
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                            Button("Снять", systemImage: "camera") { showCamera = true }
+                                .buttonStyle(.borderless)
+                            Spacer()
+                        }
+                        PhotosPicker(selection: $photo, matching: .images) {
+                            Label("Фото или скриншот", systemImage: "photo")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    .disabled(reading)
+                    if reading {
+                        HStack { ProgressView(); Text("Читаю расписание…").foregroundStyle(.secondary) }
+                    }
+                } header: {
+                    Text("С фото")
+                } footer: {
+                    Text(Keychain.get(Keychain.Keys.groq)?.isEmpty == false
+                         ? "Текст распознаётся на телефоне, а разбирает его ИИ (ключ Groq из настроек). Проверь результат и нажми «Импорт»."
+                         : "Текст распознаётся на телефоне. Чтобы разобрать его сразу здесь, добавь ключ Groq в настройках; без ключа текст и инструкция скопируются для любого чат-бота.")
+                }
                 Section {
                     Text("1. Скопируй инструкцию и отправь её чат-боту вместе с фото или текстом расписания.\n2. Вставь сюда его ответ целиком, можно с лишним текстом.")
                         .font(.callout)
@@ -46,12 +75,52 @@ struct ImportSheet: View {
                     Button("Импорт") { runImport() }.disabled(text.isEmpty)
                 }
             }
+            .onChange(of: photo) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        await read(image)
+                    }
+                    photo = nil
+                }
+            }
+            .fullScreenCover(isPresented: $showCamera) {
+                CameraPicker { image in Task { await read(image) } }
+                    .ignoresSafeArea()
+            }
             .fileImporter(isPresented: $showFile, allowedContentTypes: [.json, .plainText]) { result in
                 guard case .success(let url) = result else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
             }
+        }
+    }
+
+    /// Photo → on-device text → (with a Groq key) timetable JSON in the editor.
+    private func read(_ image: UIImage) async {
+        reading = true
+        defer { reading = false }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("timetable-\(UUID().uuidString).jpg")
+        guard let data = image.jpegData(compressionQuality: 0.9), (try? data.write(to: url)) != nil else { return }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let ocr = await BoardText.recognize([url])
+        guard !ocr.isEmpty else {
+            message = "На фото не нашёлся текст. Попробуй снять ровнее и ближе."
+            return
+        }
+        let request = "Вот расписание, распознанное с фото (строки могут идти не по порядку столбцов):\n\n" + ocr
+        guard let key = Keychain.get(Keychain.Keys.groq), !key.isEmpty else {
+            UIPasteboard.general.string = AIInstructions.timetable + "\n\n" + request
+            message = "Инструкция и распознанный текст скопированы: вставь их в любой чат-бот, а его ответ — сюда."
+            return
+        }
+        do {
+            text = try await GroqClient(apiKey: key).chat(system: AIInstructions.timetable, user: request)
+            message = "Готово. Проверь и нажми «Импорт»."
+        } catch {
+            UIPasteboard.general.string = AIInstructions.timetable + "\n\n" + request
+            message = "ИИ не ответил (\(error.localizedDescription)). Инструкция и текст скопированы для другого чат-бота."
         }
     }
 
