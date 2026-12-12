@@ -153,7 +153,7 @@ public final class ScheduleRepository {
     // MARK: Widget
 
     /// Recomputes the widget snapshot. Call after every schedule change.
-    public func writeWidgetSnapshot(scheduleEnabled: Bool, today: LocalDay = .today()) {
+    public func writeWidgetSnapshot(scheduleEnabled: Bool, grades: [Grade] = [], today: LocalDay = .today()) {
         let tt = activeTimetable()
         let stored = tt.map { storedOccurrences(of: $0.id) } ?? []
         let open = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone }))) ?? []
@@ -162,7 +162,7 @@ public final class ScheduleRepository {
         let items = open.filter { $0.dueDay != nil }
             .map { HomeworkItem(id: $0.id, title: $0.title, dueDay: $0.due, occurrenceID: $0.occurrenceID) }
         let snap = WidgetSnapshot.make(timetable: tt, stored: stored, today: today, scheduleEnabled: scheduleEnabled,
-                                       homework: homework, tasks: items)
+                                       homework: homework, tasks: items, grades: grades)
         try? SnapshotStore.write(snap)
     }
 }

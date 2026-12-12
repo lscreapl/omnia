@@ -5,6 +5,7 @@ import OmniaDomain
 struct ReminderSettingsView: View {
     @Environment(ScheduleModel.self) private var schedule
     @Bindable private var reminders = ReminderScheduler.shared
+    @AppStorage(LessonActivity.enabledKey) private var lessonActivity = true
 
     var body: some View {
         Form {
@@ -27,10 +28,11 @@ struct ReminderSettingsView: View {
                         }
                     }
                 }
+                Toggle("Пара на экране блокировки", isOn: $lessonActivity)
             } header: {
                 Text("Пары")
             } footer: {
-                Text("Учитываются переносы и отмены.")
+                Text("Учитываются переносы и отмены. Во время пары на экране блокировки и в Dynamic Island видно аудиторию и сколько осталось до звонка.")
             }
 
             Section {
@@ -75,6 +77,7 @@ struct ReminderSettingsView: View {
         }
         .navigationTitle("Напоминания")
         .task { await reminders.updateAuthorization() }
+        .onChange(of: lessonActivity) { LessonActivity.update() }
         .onChange(of: reminders.settings) { old, new in
             Task {
                 if new.isAnyEnabled && !old.isAnyEnabled && reminders.authorization == .notDetermined {

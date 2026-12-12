@@ -63,8 +63,9 @@ final class ScheduleModel {
     }
 
     func refreshWidgets() {
-        repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled)
+        repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled, grades: GradeStore.shared.grades)
         WidgetCenter.shared.reloadAllTimelines()
+        LessonActivity.update()
         refreshReminders()
         WeatherModel.shared.update(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: 8)) : [])
     }

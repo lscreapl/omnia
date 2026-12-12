@@ -57,3 +57,18 @@ import Testing
         #expect(GradeTrend.change([g(5)], today: day) == nil)
     }
 }
+
+@Suite struct GradeWidgetLineTests {
+    @Test func weakestFirst() {
+        let a = Subject(name: "Алгебра", colorHex: "#111111"), b = Subject(name: "Биология", colorHex: "#222222"),
+            c = Subject(name: "Химия", colorHex: "#333333")
+        let d = LocalDay(year: 2026, month: 12, day: 1)
+        let grades = [
+            Grade(subjectID: a.id, value: 5, day: d), Grade(subjectID: a.id, value: 4, day: d.adding(days: 1)),
+            Grade(subjectID: b.id, value: 3, day: d),
+        ]
+        let lines = WidgetSnapshot.GradeLine.make(subjects: [a, b, c], grades: grades)
+        #expect(lines.map(\.shortTitle) == ["Биология", "Алгебра"])
+        #expect(lines[1].average == "4,5" && lines[1].rounded == 5 && lines[1].recent == [4, 5])
+    }
+}

@@ -28,6 +28,7 @@ targets:
       - path: OmniaApp
       - path: OmniaWidgets/NextLessonsView.swift
       - path: OmniaWidgets/FocusActivityAttributes.swift
+      - path: OmniaWidgets/LessonActivityAttributes.swift
     dependencies:
       - package: OmniaKit
         product: OmniaDomain
