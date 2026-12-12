@@ -69,6 +69,8 @@ struct SubjectDetailView: View {
 
             SubjectGradesSection(subjectID: subjectID)
 
+            SubjectLinksSection(subjectID: subjectID)
+
             Section("Ближайшие пары") {
                 if upcoming.isEmpty { Text("В ближайшие недели пар нет").foregroundStyle(.secondary) }
                 ForEach(upcoming.prefix(5)) { l in
