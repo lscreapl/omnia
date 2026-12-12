@@ -96,6 +96,7 @@ struct TaskRow: View {
     @Environment(ScheduleModel.self) private var schedule
     @State private var prepDay: PrepTarget?
     @State private var showFocus = false
+    @State private var showDetail = false
 
     struct PrepTarget: Identifiable {
         let day: LocalDay
@@ -114,6 +115,9 @@ struct TaskRow: View {
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone)
+                if let steps = Subtasks.caption(TaskSubtaskStore.shared.steps(for: task.id)) {
+                    Label(steps, systemImage: "checklist").font(.caption).foregroundStyle(.secondary)
+                }
                 if let cd = captionAndDay {
                     Group {
                         if repeatRule != nil {
@@ -127,6 +131,9 @@ struct TaskRow: View {
                 }
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { showDetail = true }
+        .sheet(isPresented: $showDetail) { TaskDetailSheet(task: task) }
         .swipeActions(edge: .leading) {
             if !task.isDone {
                 Button("Завтра", systemImage: "arrow.turn.up.right") { reschedule(to: LocalDay.today().adding(days: 1)) }
