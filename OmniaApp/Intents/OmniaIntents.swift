@@ -106,6 +106,59 @@ struct DeadlinesIntent: AppIntent {
     }
 }
 
+struct StartFocusIntent: AppIntent {
+    static var title: LocalizedStringResource { "Начать фокус" }
+    static var description: IntentDescription {
+        IntentDescription("Запускает фокус-таймер. Без названия берёт домашку к следующей паре.")
+    }
+
+    @Parameter(title: "Минут", default: 25, inclusiveRange: (5, 180))
+    var minutes: Int
+
+    @Parameter(title: "Над чем")
+    var title: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Фокус \(\.$minutes) мин") { \.$title }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let schedule = AppEnvironment.model.schedule
+        schedule.reload()
+        let now = Date()
+        let today = LocalDay(date: now)
+        let context = AppEnvironment.container.mainContext
+        let open = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone }))) ?? []
+        let digest = TodayDigest.make(
+            today: today, now: TimeOfDay(date: now),
+            lessonsAhead: schedule.lessons(from: today, through: today.adding(days: 14)),
+            openTasks: open.map { HomeworkItem(id: $0.id, title: $0.title, dueDay: $0.due, occurrenceID: $0.occurrenceID) })
+        let homework = digest.homeworkForNext.first?.task
+        let name = title?.trimmingCharacters(in: .whitespaces).nilIfEmpty ?? homework?.title ?? "Учёба"
+        FocusModel.shared.start(title: name, minutes: minutes,
+                                subjectID: title == nil ? digest.nextLesson?.subject.id : nil,
+                                taskID: title == nil ? homework?.id : nil, now: now)
+        return .result(dialog: IntentDialog(stringLiteral: "Фокус \(FocusStats.format(minutes: minutes)): \(name)."))
+    }
+}
+
+struct StopFocusIntent: AppIntent {
+    static var title: LocalizedStringResource { "Остановить фокус" }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let focus = FocusModel.shared
+        guard focus.active != nil else { return .result(dialog: "Фокус не запущен.") }
+        focus.stop()
+        return .result(dialog: IntentDialog(stringLiteral: "Остановил. За неделю в фокусе: \(FocusStats.format(minutes: focus.totalThisWeek()))."))
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
 struct OmniaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AddTaskIntent(), phrases: [
@@ -124,5 +177,12 @@ struct OmniaShortcuts: AppShortcutsProvider {
             "Что сдавать в \(.applicationName)",
             "Что горит в \(.applicationName)",
         ], shortTitle: "Что сдавать", systemImageName: "exclamationmark.circle")
+        AppShortcut(intent: StartFocusIntent(), phrases: [
+            "Начни фокус в \(.applicationName)",
+            "Фокус в \(.applicationName)",
+        ], shortTitle: "Начать фокус", systemImageName: "timer")
+        AppShortcut(intent: StopFocusIntent(), phrases: [
+            "Останови фокус в \(.applicationName)",
+        ], shortTitle: "Остановить фокус", systemImageName: "stop.circle")
     }
 }
