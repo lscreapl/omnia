@@ -65,6 +65,7 @@ struct LessonDetailSheet: View {
                 } label: {
                     Label("Всё по предмету", systemImage: "square.stack")
                 }
+                SubjectLinksRow(subjectID: lesson.subject.id)
                 Menu {
                     ShareLink(item: lessonNotes(lesson).text) { Label("Текстом", systemImage: "text.alignleft") }
                     Button("PDF с фото", systemImage: "doc.richtext") {
