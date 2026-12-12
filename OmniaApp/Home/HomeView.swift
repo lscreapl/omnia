@@ -41,6 +41,11 @@ struct HomeView: View {
                         focus.start(title: "Учёба", minutes: 25)
                         showFocus = true
                     }
+                    NavigationLink {
+                        StudyProgressView()
+                    } label: {
+                        Label("Прогресс", systemImage: "chart.bar")
+                    }
                     Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
                     NavigationLink {
                         SettingsView()
