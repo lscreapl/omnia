@@ -64,3 +64,19 @@ public enum ExamTickets {
         return Int((Double(left) / Double(days)).rounded(.up))
     }
 }
+
+extension ExamTickets {
+    /// Morning-reminder lines for the days before an exam: "Билеты «Зачёт»: 5 на сегодня".
+    /// The pace is recomputed for each day as if nothing more were learned, so it never under-promises.
+    public static func morningLines(examTitle: String, tickets: [ExamTicket], examDay: LocalDay,
+                                    today: LocalDay, days: Int = 7) -> [LocalDay: String] {
+        var out: [LocalDay: String] = [:]
+        let name = examTitle.count > 28 ? String(examTitle.prefix(27)) + "…" : examTitle
+        for offset in 0..<days {
+            let day = today.adding(days: offset)
+            guard day < examDay, let pace = perDay(tickets, today: day, examDay: examDay) else { continue }
+            out[day] = "Билеты «\(name)»: \(pace) на сегодня"
+        }
+        return out
+    }
+}
