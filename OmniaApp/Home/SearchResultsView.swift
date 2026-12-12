@@ -3,7 +3,8 @@ import SwiftData
 import OmniaDomain
 import OmniaData
 
-/// Search across modules from the home screen: tasks, inbox, recordings (with transcripts) and subjects.
+/// Search across modules from the home screen: tasks (and their steps), exam tickets, subject links,
+/// inbox, recordings (with transcripts) and subjects.
 struct SearchResultsView: View {
     let query: String
     @Environment(AppModel.self) private var app
@@ -17,7 +18,11 @@ struct SearchResultsView: View {
         let q = TextSearch(query)
         let subjects = app.modules.isEnabled(.schedule)
             ? (schedule.active?.subjects ?? []).filter { q.matches($0.name, $0.shortName, $0.teacher, $0.defaultRoom) } : []
-        let foundTasks = app.modules.isEnabled(.tasks) ? tasks.filter { q.matches($0.title, $0.notes) } : []
+        let steps = TaskSubtaskStore.shared
+        let foundTasks = app.modules.isEnabled(.tasks)
+            ? tasks.filter { t in q.matches(t.title, t.notes) || steps.steps(for: t.id).contains { q.matches($0.title) } } : []
+        let foundTickets = app.modules.isEnabled(.tasks) ? ticketHits(q) : []
+        let foundLinks = app.modules.isEnabled(.schedule) ? linkHits(q) : []
         let foundInbox = app.modules.isEnabled(.inbox) ? inbox.filter { q.matches($0.text) } : []
         let foundRecs = app.modules.isEnabled(.voice)
             ? recordings.filter { q.matches($0.title, $0.folder, $0.summary, $0.transcript) } : []
@@ -43,6 +48,33 @@ struct SearchResultsView: View {
             if !foundTasks.isEmpty {
                 Section("Задачи") {
                     ForEach(foundTasks.prefix(30)) { TaskRow(task: $0) }
+                }
+            }
+            if !foundTickets.isEmpty {
+                Section("Билеты") {
+                    ForEach(foundTickets.prefix(30), id: \.ticket.id) { hit in
+                        NavigationLink {
+                            ExamTicketsView(examID: hit.exam.id, examTitle: hit.exam.title, examDay: hit.exam.due)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(hit.ticket.number). \(hit.ticket.title)").lineLimit(2)
+                                Text("\(hit.exam.title) · \(hit.ticket.state.titleRu.lowercased())")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            if !foundLinks.isEmpty {
+                Section("Ссылки") {
+                    ForEach(foundLinks, id: \.link.id) { hit in
+                        Link(destination: hit.link.url) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(hit.link.title, systemImage: hit.link.symbol)
+                                Text("\(hit.subject) · \(hit.link.url.host ?? "")").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             }
             if !foundInbox.isEmpty {
@@ -71,10 +103,27 @@ struct SearchResultsView: View {
                     }
                 }
             }
-            if subjects.isEmpty && foundTasks.isEmpty && foundInbox.isEmpty && foundRecs.isEmpty {
+            if subjects.isEmpty && foundTasks.isEmpty && foundInbox.isEmpty && foundRecs.isEmpty
+                && foundTickets.isEmpty && foundLinks.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    /// Exam tickets whose question matches, with their exam task.
+    private func ticketHits(_ q: TextSearch) -> [(exam: TaskRecord, ticket: ExamTicket)] {
+        let store = ExamTicketStore.shared
+        guard !store.tickets.isEmpty else { return [] }
+        return tasks.flatMap { t in store.tickets(for: t.id).filter { q.matches($0.title) }.map { (exam: t, ticket: $0) } }
+    }
+
+    /// Subject links whose title, address or subject matches.
+    private func linkHits(_ q: TextSearch) -> [(subject: String, link: SubjectLink)] {
+        (schedule.active?.subjects ?? []).flatMap { s in
+            SubjectLinkStore.shared.links(for: s.id)
+                .filter { q.matches($0.title, $0.url.absoluteString, s.name) }
+                .map { (subject: s.displayShort, link: $0) }
+        }
     }
 }
