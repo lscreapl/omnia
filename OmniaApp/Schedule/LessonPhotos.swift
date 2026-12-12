@@ -60,7 +60,8 @@ enum LessonPhotoStore {
 /// A horizontal strip of thumbnails; tap opens the full-screen viewer.
 struct PhotoStrip: View {
     let urls: [URL]
-    var onDelete: (URL) -> Void
+    /// nil: view only, no delete button.
+    var onDelete: ((URL) -> Void)?
     @State private var opened: PhotoPage?
 
     var body: some View {
@@ -108,7 +109,7 @@ private struct Thumbnail: View {
 private struct PhotoViewer: View {
     let urls: [URL]
     @State var index: Int
-    var onDelete: (URL) -> Void
+    var onDelete: ((URL) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -126,10 +127,12 @@ private struct PhotoViewer: View {
                     ToolbarItem(placement: .primaryAction) {
                         ShareLink(item: urls[index])
                     }
-                    ToolbarItem(placement: .bottomBar) {
-                        Button("Удалить", systemImage: "trash", role: .destructive) {
-                            onDelete(urls[index])
-                            dismiss()
+                    if let onDelete {
+                        ToolbarItem(placement: .bottomBar) {
+                            Button("Удалить", systemImage: "trash", role: .destructive) {
+                                onDelete(urls[index])
+                                dismiss()
+                            }
                         }
                     }
                 }
