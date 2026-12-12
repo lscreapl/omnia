@@ -28,7 +28,7 @@ struct OmniaMacApp: App {
 }
 
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case today, schedule, tasks, grades, inbox, recordings
+    case today, schedule, tasks, grades, cards, inbox, recordings
     var id: String { rawValue }
 
     var title: String {
@@ -37,6 +37,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .schedule: "Расписание"
         case .tasks: "Задачи"
         case .grades: "Оценки"
+        case .cards: "Карточки"
         case .inbox: "Входящие"
         case .recordings: "Записи"
         }
@@ -48,6 +49,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .schedule: "calendar"
         case .tasks: "checklist"
         case .grades: "graduationcap"
+        case .cards: "rectangle.stack"
         case .inbox: "tray"
         case .recordings: "waveform"
         }
@@ -78,6 +80,7 @@ struct MainView: View {
                 case .schedule: ScheduleWeekView(archive: archive)
                 case .tasks: TasksListView(archive: archive)
                 case .grades: GradesMacView(archive: archive)
+                case .cards: FlashcardsMacView(archive: archive)
                 case .inbox: InboxListView(archive: archive)
                 case .recordings: RecordingsView(archive: archive)
                 }

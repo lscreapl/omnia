@@ -43,7 +43,18 @@ final class ScheduleModel {
             for d in WeatherModel.shared.forecast?.daily ?? [] { weather[d.day] = d.briefRu }
         }
         ReminderScheduler.shared.refresh(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: ReminderPlanner.lessonHorizonDays)) : [],
-                                         context: repository.context, weather: weather, extras: morningExtras())
+                                         context: repository.context, weather: weather, extras: morningExtras(),
+                                         subjectExtras: flashcardLines())
+    }
+
+    /// "Карточки: N к повторению" per subject, for the lesson reminders.
+    private func flashcardLines() -> [UUID: String] {
+        var out: [UUID: String] = [:]
+        for (subjectID, cards) in FlashcardStore.shared.cards {
+            let n = cards.filter { $0.isDue(today: .today()) }.count
+            if n > 0 { out[subjectID] = "Карточки: \(n) к повторению" }
+        }
+        return out
     }
 
     /// Exam tickets and flashcards due, for the morning summary.

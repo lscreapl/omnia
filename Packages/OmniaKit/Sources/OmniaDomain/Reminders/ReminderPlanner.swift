@@ -109,7 +109,8 @@ public enum ReminderPlanner {
         calendar: Calendar = .current,
         budget: Int = defaultBudget,
         weather: [LocalDay: String] = [:],
-        morningExtras: [LocalDay: [String]] = [:]
+        morningExtras: [LocalDay: [String]] = [:],
+        subjectExtras: [UUID: String] = [:]
     ) -> [PlannedReminder] {
         var result: [PlannedReminder] = []
         let byID = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -119,7 +120,8 @@ public enum ReminderPlanner {
                 guard let start = lesson.day.date(at: lesson.time.start, calendar: calendar) else { continue }
                 let fire = start.addingTimeInterval(TimeInterval(-60 * max(0, settings.minutesBefore)))
                 guard fire > now else { continue }
-                result.append(lessonReminder(lesson, fire: fire, minutesBefore: settings.minutesBefore))
+                result.append(lessonReminder(lesson, fire: fire, minutesBefore: settings.minutesBefore,
+                                             extra: subjectExtras[lesson.subject.id]))
             }
         }
 
@@ -178,7 +180,8 @@ public enum ReminderPlanner {
         )
     }
 
-    static func lessonReminder(_ l: ResolvedLesson, fire: Date, minutesBefore: Int) -> PlannedReminder {
+    /// - Parameter extra: one more line about the subject ("Карточки: 5 к повторению").
+    static func lessonReminder(_ l: ResolvedLesson, fire: Date, minutesBefore: Int, extra: String? = nil) -> PlannedReminder {
         let title = l.subject.displayShort
         var parts: [String] = []
         parts.append(minutesBefore <= 0 ? "Начинается сейчас" : "Через \(minutesBefore) мин, в \(l.time.start)")
@@ -187,6 +190,7 @@ public enum ReminderPlanner {
         var body = parts.joined(separator: " · ")
         if l.occurrence.isMoved { body += "\nПеренесена с \(dayLabel(l.occurrence.originalDay))" }
         if let note = l.occurrence.note, !note.isEmpty { body += "\n\(note)" }
+        if let extra, !extra.isEmpty { body += "\n\(extra)" }
         return PlannedReminder(
             id: makeID(kind: .lesson, entity: l.id, fire: fire, content: title + body),
             kind: .lesson, fireDate: fire, title: title, body: body, threadID: "omnia.lessons"
