@@ -489,6 +489,10 @@ struct ExamsCard: View {
                             Text("· подготовка \(p.done)/\(p.total)")
                                 .foregroundStyle(p.done == p.total ? Color.green : Color.secondary)
                         }
+                        if let t = ExamTickets.progress(ExamTicketStore.shared.tickets(for: e.id)) {
+                            Text("· билеты \(t.known)/\(t.total)")
+                                .foregroundStyle(t.known == t.total ? Color.green : Color.secondary)
+                        }
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
