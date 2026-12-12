@@ -61,6 +61,13 @@ struct LessonDetailSheet: View {
                     .onSubmit { save(lesson) }
                 TextField("Заметка: контрольная, принести…", text: $note, axis: .vertical)
                     .lineLimit(1...4)
+                let newCards = cardsFromNote(subjectID: lesson.subject.id)
+                if !newCards.isEmpty {
+                    Button("Сделать карточки из заметки: \(newCards.count)", systemImage: "rectangle.stack.badge.plus") {
+                        FlashcardStore.shared.add(newCards, subjectID: lesson.subject.id)
+                        FlashcardStore.shared.refreshReminders()
+                    }
+                }
                 NavigationLink {
                     SubjectDetailView(subjectID: lesson.subject.id)
                 } label: {
@@ -252,6 +259,12 @@ struct LessonDetailSheet: View {
         return ((try? context.fetch(d)) ?? []).filter {
             LectureMatcher.matches(start: $0.createdAt.addingTimeInterval(-$0.duration), end: $0.createdAt, lesson: lesson)
         }
+    }
+
+    /// "термин — определение" lines of the note that aren't cards of this subject yet.
+    private func cardsFromNote(subjectID: UUID) -> [Flashcard] {
+        let existing = Set(FlashcardStore.shared.cards(subjectID: subjectID).map { $0.front.lowercased() })
+        return Flashcards.parse(note).filter { !existing.contains($0.front.lowercased()) }
     }
 
     private func hasTask(titled title: String) -> Bool {
