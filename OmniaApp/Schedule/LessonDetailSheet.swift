@@ -18,6 +18,7 @@ struct LessonDetailSheet: View {
     @State private var note = ""
     @State private var homework = ""
     @State private var showMove = false
+    @State private var movedHomework: String?
 
     var body: some View {
         NavigationStack {
@@ -139,7 +140,13 @@ struct LessonDetailSheet: View {
                     }
                 }
                 Button(lesson.occurrence.status == .cancelled ? "Вернуть пару" : "Отменить пару") {
-                    schedule.setCancelled(lesson, lesson.occurrence.status != .cancelled)
+                    let cancelling = lesson.occurrence.status != .cancelled
+                    schedule.setCancelled(lesson, cancelling)
+                    if cancelling { moveHomeworkToNextLesson(from: lesson) }
+                }
+                if let movedHomework {
+                    Label(movedHomework, systemImage: "arrow.turn.down.right")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 if lesson.occurrence.ruleID != nil, !lesson.isVirtual {
                     Button("Как в расписании") { schedule.resetToRule(lesson) }
@@ -166,6 +173,22 @@ struct LessonDetailSheet: View {
         let r = room.trimmingCharacters(in: .whitespaces), n = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard r != (lesson.occurrence.room ?? "") || n != (lesson.occurrence.note ?? "") else { return }
         schedule.update(lesson, room: r.isEmpty ? nil : r, note: n.isEmpty ? nil : n)
+    }
+
+    /// Open homework of a cancelled lesson goes to the subject's next lesson.
+    private func moveHomeworkToNextLesson(from lesson: ResolvedLesson) {
+        let open = linkedTasks(lesson.id).filter { !$0.isDone }
+        guard !open.isEmpty,
+              let end = lesson.day.date(at: lesson.time.end),
+              let next = schedule.nextLesson(subjectID: lesson.subject.id, after: end) else { return }
+        schedule.pin(next)
+        for t in open {
+            t.occurrenceID = next.id
+            t.due = next.day
+        }
+        try? context.save()
+        schedule.refreshWidgets()
+        movedHomework = "Домашка (\(open.count)) перенесена к паре \(next.day.weekday.shortRu) \(next.day.day).\(String(format: "%02d", next.day.month))"
     }
 
     private func linkedTasks(_ id: UUID) -> [TaskRecord] {
