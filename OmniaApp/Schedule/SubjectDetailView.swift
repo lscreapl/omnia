@@ -66,6 +66,8 @@ struct SubjectDetailView: View {
                 FocusStartMenu(title: subject.name, subjectID: subject.id) { showFocus = true }
             }
 
+            SubjectGradesSection(subjectID: subjectID)
+
             Section("Ближайшие пары") {
                 if upcoming.isEmpty { Text("В ближайшие недели пар нет").foregroundStyle(.secondary) }
                 ForEach(upcoming.prefix(5)) { l in

@@ -46,6 +46,13 @@ struct HomeView: View {
                     } label: {
                         Label("Прогресс", systemImage: "chart.bar")
                     }
+                    if app.modules.isEnabled(.schedule) {
+                        NavigationLink {
+                            GradesOverviewView()
+                        } label: {
+                            Label("Оценки", systemImage: "graduationcap")
+                        }
+                    }
                     Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
                     NavigationLink {
                         SettingsView()
@@ -150,7 +157,9 @@ struct HomeView: View {
                 .filter { $0.absencesLeft() == nil && $0.rate != nil }
                 .compactMap { schedule.active?.subject(id: $0.subjectID)?.displayShort } : [],
             focusMinutes: focus.totalThisWeek(now: now))
-        return review.tasksDone + review.attended + review.missed + review.nextWeekLessons + review.nextWeekDue + review.atRisk.count + review.focusMinutes > 0 ? review : nil
+        var r = review
+        if useSchedule { r.grades = GradeStore.shared.thisWeek(today: today) }
+        return r.tasksDone + r.attended + r.missed + r.nextWeekLessons + r.nextWeekDue + r.atRisk.count + r.focusMinutes + r.grades.count > 0 ? r : nil
     }
 
     /// The latest lesson that ended today and has no attendance mark yet.

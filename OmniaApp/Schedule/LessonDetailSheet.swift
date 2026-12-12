@@ -86,6 +86,10 @@ struct LessonDetailSheet: View {
                 }
             }
 
+            Section("Оценка") {
+                LessonGradeRow(lesson: lesson)
+            }
+
             Section("Домашка") {
                 ForEach(tasks) { task in
                     Button {

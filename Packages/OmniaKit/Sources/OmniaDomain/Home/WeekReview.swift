@@ -13,6 +13,8 @@ public struct WeekReview: Hashable, Sendable {
     public var atRisk: [String] = []
     /// Minutes of focus blocks this week.
     public var focusMinutes = 0
+    /// Marks received in the last 7 days, newest first.
+    public var grades: [Int] = []
 
     /// Shown Saturday through Monday (Monday: "this week" has just begun).
     public static func isShown(on day: LocalDay) -> Bool {
@@ -51,6 +53,7 @@ public struct WeekReview: Hashable, Sendable {
     public var lines: [String] {
         var out: [String] = []
         if tasksDone > 0 { out.append("Сделано за неделю: \(RussianPlural.count(tasksDone, "задача", "задачи", "задач"))") }
+        if !grades.isEmpty { out.append("Оценки: \(grades.prefix(8).map(String.init).joined(separator: ", "))") }
         if focusMinutes > 0 { out.append("В фокусе: \(FocusStats.format(minutes: focusMinutes))") }
         if attended + missed > 0 {
             out.append("Пары: был на \(attended), пропустил \(missed)")

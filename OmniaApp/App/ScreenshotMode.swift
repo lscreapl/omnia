@@ -48,6 +48,9 @@ enum ScreenshotMode {
         // A moved lesson and some attendance so the timetable shows those states.
         let past = schedule.lessons(from: today.adding(days: -7), through: today.adding(days: -1))
         for (i, l) in past.enumerated() { schedule.mark(l, i % 5 == 3 ? .absent : .present) }
+        if GradeStore.shared.grades.isEmpty {
+            for (i, l) in past.prefix(6).enumerated() { GradeStore.shared.toggle(value: [5, 4, 5, 3, 4, 5][i], lesson: l) }
+        }
         if let physics = upcoming.first(where: { $0.subject.name == "Физика" && $0.day > today }),
            let slot = schedule.active?.grid.slot(number: 5) {
             schedule.move(physics, to: physics.day.adding(days: 1), slotID: slot.id)
