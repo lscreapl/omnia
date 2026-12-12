@@ -37,7 +37,9 @@ enum ServerSync {
             attendance: repo.attendance().map { OmniaArchive.AttendanceMark(occurrenceID: $0.key, status: $0.value) },
             tasks: tasks,
             inbox: inbox,
-            recordings: recordings
+            recordings: recordings,
+            grades: GradeStore.shared.grades,
+            focus: FocusModel.shared.log
         )
     }
 

@@ -33,7 +33,9 @@ enum ArchiveFixture {
             ],
             inbox: [.init(id: UUID(), text: "Купить тетрадь", createdAt: created)],
             recordings: [.init(id: UUID(), title: "Лекция", folder: "Общее", duration: 60, createdAt: created,
-                               state: "done", transcript: "текст", summary: "сводка")]
+                               state: "done", transcript: "текст", summary: "сводка")],
+            grades: [Grade(subjectID: tt.subjects[0].id, value: 5, day: monday, lessonID: cancelled.id)],
+            focus: [FocusSession(title: "Матанализ", subjectID: tt.subjects[0].id, start: created, plannedMinutes: 25, minutes: 25)]
         )
     }
 }

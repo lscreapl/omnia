@@ -20,6 +20,10 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
     public var tasks: [TaskItem]
     public var inbox: [InboxItem]
     public var recordings: [RecordingItem]
+    /// Marks per subject (2…5).
+    public var grades: [Grade]
+    /// Finished focus blocks.
+    public var focus: [FocusSession]
 
     public init(
         exportedAt: Date = Date(),
@@ -30,7 +34,9 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
         attendance: [AttendanceMark] = [],
         tasks: [TaskItem] = [],
         inbox: [InboxItem] = [],
-        recordings: [RecordingItem] = []
+        recordings: [RecordingItem] = [],
+        grades: [Grade] = [],
+        focus: [FocusSession] = []
     ) {
         self.format = Self.formatID
         self.version = Self.currentVersion
@@ -43,11 +49,13 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
         self.tasks = tasks
         self.inbox = inbox
         self.recordings = recordings
+        self.grades = grades
+        self.focus = focus
     }
 
     // Missing arrays decode as empty, so older/partial archives still open.
     private enum CodingKeys: String, CodingKey {
-        case format, version, exportedAt, device, activeTimetableID, timetables, occurrences, attendance, tasks, inbox, recordings
+        case format, version, exportedAt, device, activeTimetableID, timetables, occurrences, attendance, tasks, inbox, recordings, grades, focus
     }
 
     public init(from decoder: Decoder) throws {
@@ -63,6 +71,8 @@ public struct OmniaArchive: Codable, Sendable, Hashable {
         tasks = try c.decodeIfPresent([TaskItem].self, forKey: .tasks) ?? []
         inbox = try c.decodeIfPresent([InboxItem].self, forKey: .inbox) ?? []
         recordings = try c.decodeIfPresent([RecordingItem].self, forKey: .recordings) ?? []
+        grades = try c.decodeIfPresent([Grade].self, forKey: .grades) ?? []
+        focus = try c.decodeIfPresent([FocusSession].self, forKey: .focus) ?? []
     }
 
     public struct AttendanceMark: Codable, Sendable, Hashable {
