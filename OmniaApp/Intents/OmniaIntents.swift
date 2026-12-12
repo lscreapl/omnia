@@ -192,6 +192,42 @@ struct AddGradeIntent: AppIntent {
     }
 }
 
+struct SubjectBriefIntent: AppIntent {
+    static var title: LocalizedStringResource { "Что по предмету" }
+    static var description: IntentDescription {
+        IntentDescription("Следующая пара, что задано, средний балл и посещаемость по одному предмету.")
+    }
+
+    @Parameter(title: "Предмет", requestValueDialog: IntentDialog("По какому предмету?"))
+    var text: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Что по предмету \(\.$text)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let context = AppEnvironment.container.mainContext
+        let schedule = AppEnvironment.model.schedule
+        schedule.reload()
+        guard let subject = QuickTaskParser.match(subject: text, in: schedule.active?.subjects ?? []) else {
+            return .result(dialog: IntentDialog(stringLiteral: "Не нашёл такой предмет в расписании."))
+        }
+        let now = Date()
+        let today = LocalDay(date: now), time = TimeOfDay(date: now)
+        let sid = subject.id
+        let next = schedule.lessons(from: today, through: today.adding(days: 14))
+            .first { $0.subject.id == sid && $0.occurrence.status == .scheduled && ($0.day > today || $0.time.end > time) }
+        let open = (try? context.fetch(FetchDescriptor<TaskRecord>(predicate: #Predicate { !$0.isDone && $0.subjectID == sid }))) ?? []
+        let text = SubjectBrief.spoken(
+            subject: subject, today: today, now: time, nextLesson: next,
+            openTasks: open.map { (title: $0.title, due: $0.due) },
+            grades: GradeStore.shared.summary(subjectID: sid),
+            attendance: schedule.attendanceStats(through: today).first { $0.subjectID == sid })
+        return .result(dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
@@ -221,6 +257,10 @@ struct OmniaShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StopFocusIntent(), phrases: [
             "Останови фокус в \(.applicationName)",
         ], shortTitle: "Остановить фокус", systemImageName: "stop.circle")
+        AppShortcut(intent: SubjectBriefIntent(), phrases: [
+            "Что по предмету в \(.applicationName)",
+            "Как дела по предмету в \(.applicationName)",
+        ], shortTitle: "Что по предмету", systemImageName: "book.closed")
         AppShortcut(intent: AddGradeIntent(), phrases: [
             "Запиши оценку в \(.applicationName)",
             "Оценка в \(.applicationName)",
