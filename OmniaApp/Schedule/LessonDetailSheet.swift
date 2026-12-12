@@ -19,6 +19,7 @@ struct LessonDetailSheet: View {
     @State private var homework = ""
     @State private var showMove = false
     @State private var movedHomework: String?
+    @State private var sharedPDF: SharedFile?
 
     var body: some View {
         NavigationStack {
@@ -63,6 +64,17 @@ struct LessonDetailSheet: View {
                     SubjectDetailView(subjectID: lesson.subject.id)
                 } label: {
                     Label("Всё по предмету", systemImage: "square.stack")
+                }
+                Menu {
+                    ShareLink(item: lessonNotes(lesson).text) { Label("Текстом", systemImage: "text.alignleft") }
+                    Button("PDF с фото", systemImage: "doc.richtext") {
+                        save(lesson)
+                        if let url = LessonNotesPDF.make(lessonNotes(lesson), photos: LessonPhotoStore.photos(lesson.id)) {
+                            sharedPDF = SharedFile(url: url)
+                        }
+                    }
+                } label: {
+                    Label("Поделиться конспектом", systemImage: "square.and.arrow.up")
                 }
             }
 
@@ -160,6 +172,9 @@ struct LessonDetailSheet: View {
                 }
             }
         }
+        .sheet(item: $sharedPDF) { file in
+            ActivityView(items: [file.url]).presentationDetents([.medium, .large])
+        }
         .navigationTitle(lesson.occurrence.kind?.titleRu ?? "Пара")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -170,6 +185,20 @@ struct LessonDetailSheet: View {
                 }
             }
         }
+    }
+
+    /// Everything about this lesson, ready to share.
+    private func lessonNotes(_ lesson: ResolvedLesson) -> LessonNotes {
+        let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let r = room.trimmingCharacters(in: .whitespaces)
+        return LessonNotes(
+            subject: lesson.subject.name, day: lesson.day, time: lesson.time.description,
+            room: r.isEmpty ? nil : r, teacher: lesson.subject.teacher,
+            note: n.isEmpty ? nil : n,
+            homework: linkedTasks(lesson.id).map { (title: $0.title, isDone: $0.isDone) },
+            grade: GradeStore.shared.grade(lessonID: lesson.id)?.value,
+            recordings: linkedRecordings(lesson).map { (title: $0.title, text: $0.summary ?? $0.transcript ?? "") },
+            photoCount: LessonPhotoStore.photos(lesson.id).count)
     }
 
     private func save(_ lesson: ResolvedLesson) {
