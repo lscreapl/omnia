@@ -22,6 +22,7 @@ enum ArchiveFixture {
         var cancelled = firstMonday.occurrence
         cancelled.status = .cancelled
         let created = Date(timeIntervalSince1970: 1_800_000_000)
+        let homeworkID = UUID()
         return OmniaArchive(
             exportedAt: created, device: "iPhone", activeTimetableID: tt.id, timetables: [tt],
             occurrences: [cancelled],
@@ -29,13 +30,15 @@ enum ArchiveFixture {
             tasks: [
                 .init(id: UUID(), title: "Без срока", createdAt: created),
                 .init(id: UUID(), title: "Сделано", isDone: true, createdAt: created, completedAt: created),
-                .init(id: UUID(), title: "Домашка", due: monday.adding(days: 2), occurrenceID: cancelled.id, createdAt: created),
+                .init(id: homeworkID, title: "Домашка", due: monday.adding(days: 2), occurrenceID: cancelled.id, createdAt: created),
             ],
             inbox: [.init(id: UUID(), text: "Купить тетрадь", createdAt: created)],
             recordings: [.init(id: UUID(), title: "Лекция", folder: "Общее", duration: 60, createdAt: created,
                                state: "done", transcript: "текст", summary: "сводка")],
             grades: [Grade(subjectID: tt.subjects[0].id, value: 5, day: monday, lessonID: cancelled.id)],
-            focus: [FocusSession(title: "Матанализ", subjectID: tt.subjects[0].id, start: created, plannedMinutes: 25, minutes: 25)]
+            focus: [FocusSession(title: "Матанализ", subjectID: tt.subjects[0].id, start: created, plannedMinutes: 25, minutes: 25)],
+            steps: [homeworkID: [Subtask(title: "№1", isDone: true), Subtask(title: "№2")]],
+            tickets: [homeworkID: ExamTickets.make(from: "Пределы\nПроизводная")]
         )
     }
 }

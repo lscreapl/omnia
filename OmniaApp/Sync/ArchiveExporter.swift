@@ -39,7 +39,9 @@ enum ServerSync {
             inbox: inbox,
             recordings: recordings,
             grades: GradeStore.shared.grades,
-            focus: FocusModel.shared.log
+            focus: FocusModel.shared.log,
+            steps: TaskSubtaskStore.shared.steps,
+            tickets: ExamTicketStore.shared.tickets
         )
     }
 

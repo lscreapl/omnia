@@ -61,7 +61,13 @@ struct TodayView: View {
                 if !exams.isEmpty {
                     Section("Скоро") {
                         ForEach(exams) { e in
-                            LabeledContent(e.title, value: "\(e.countdown) · \(e.dateLabel)")
+                            let tickets = archive.tickets[e.id] ?? []
+                            LabeledContent {
+                                Text("\(e.countdown) · \(e.dateLabel)")
+                            } label: {
+                                Text(e.title)
+                                if let c = ExamTickets.caption(tickets) { Text("билеты: " + c) }
+                            }
                         }
                     }
                 }

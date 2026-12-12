@@ -12,11 +12,11 @@ struct TasksListView: View {
         List {
             Section("Открытые") {
                 if open.isEmpty { Text("Всё сделано").foregroundStyle(.secondary) }
-                ForEach(open) { TaskRow(task: $0, subject: subject(for: $0)) }
+                ForEach(open) { TaskRow(task: $0, subject: subject(for: $0), steps: archive.steps[$0.id] ?? [], tickets: archive.tickets[$0.id] ?? []) }
             }
             if !done.isEmpty {
                 Section(isExpanded: $showDone) {
-                    ForEach(done.prefix(100)) { TaskRow(task: $0, subject: subject(for: $0)) }
+                    ForEach(done.prefix(100)) { TaskRow(task: $0, subject: subject(for: $0), steps: archive.steps[$0.id] ?? []) }
                 } header: {
                     Text("Выполненные (\(done.count))")
                 }
@@ -36,6 +36,8 @@ struct TasksListView: View {
 struct TaskRow: View {
     let task: OmniaArchive.TaskItem
     let subject: Subject?
+    var steps: [Subtask] = []
+    var tickets: [ExamTicket] = []
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -44,6 +46,14 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).strikethrough(task.isDone).foregroundStyle(task.isDone ? .secondary : .primary)
                 if !task.notes.isEmpty { Text(task.notes).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
+                ForEach(steps) { step in
+                    Label(step.title, systemImage: step.isDone ? "checkmark.square" : "square")
+                        .font(.callout)
+                        .foregroundStyle(step.isDone ? .secondary : .primary)
+                }
+                if let caption = ExamTickets.caption(tickets) {
+                    Label("билеты: " + caption, systemImage: "list.number").font(.caption).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 8) {
                     if let subject {
                         Label(subject.displayShort, systemImage: "circle.fill")
