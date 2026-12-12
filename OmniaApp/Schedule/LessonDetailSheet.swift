@@ -264,7 +264,7 @@ struct LessonDetailSheet: View {
     /// "термин — определение" lines of the note that aren't cards of this subject yet.
     private func cardsFromNote(subjectID: UUID) -> [Flashcard] {
         let existing = Set(FlashcardStore.shared.cards(subjectID: subjectID).map { $0.front.lowercased() })
-        return Flashcards.parse(note).filter { !existing.contains($0.front.lowercased()) }
+        return Flashcards.parse(note, dashesOnly: true).filter { !existing.contains($0.front.lowercased()) }
     }
 
     private func hasTask(titled title: String) -> Bool {

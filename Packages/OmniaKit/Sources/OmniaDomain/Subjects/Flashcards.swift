@@ -36,10 +36,12 @@ public struct Flashcard: Codable, Hashable, Sendable, Identifiable {
 
 public enum Flashcards {
     /// One card per line: "вопрос — ответ", "вопрос - ответ", "вопрос: ответ" or "вопрос\tответ".
-    public static func parse(_ text: String) -> [Flashcard] {
+    /// `dashesOnly` skips "вопрос: ответ", for free text like lesson notes ("Контрольная: принести калькулятор").
+    public static func parse(_ text: String, dashesOnly: Bool = false) -> [Flashcard] {
+        let separators = dashesOnly ? ["\t", " — ", " – ", " - "] : ["\t", " — ", " – ", " - ", ": "]
         text.split(whereSeparator: \.isNewline).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
-            for sep in ["\t", " — ", " – ", " - ", ": "] {
+            for sep in separators {
                 if let r = line.range(of: sep) {
                     let front = line[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
                     let back = line[r.upperBound...].trimmingCharacters(in: .whitespaces)
