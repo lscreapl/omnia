@@ -155,6 +155,43 @@ struct StopFocusIntent: AppIntent {
     }
 }
 
+struct AddGradeIntent: AppIntent {
+    static var title: LocalizedStringResource { "Записать оценку" }
+    static var description: IntentDescription {
+        IntentDescription("«Пятёрка по физике», «четвёрка за контрольную». Без предмета — к паре, которая идёт или только что закончилась.")
+    }
+
+    @Parameter(title: "Оценка", requestValueDialog: IntentDialog("Что поставили?"))
+    var text: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Записать оценку \(\.$text)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let schedule = AppEnvironment.model.schedule
+        schedule.reload()
+        let now = Date()
+        let today = LocalDay(date: now)
+        guard let cmd = GradeCommand.parse(text, subjects: schedule.active?.subjects ?? [],
+                                           todayLessons: schedule.lessons(from: today, through: today),
+                                           today: today, now: TimeOfDay(date: now)) else {
+            return .result(dialog: "Не расслышал оценку. Скажи, например: «пятёрка по физике».")
+        }
+        guard let sid = cmd.subjectID, let subject = schedule.active?.subject(id: sid) else {
+            return .result(dialog: IntentDialog(stringLiteral: "По какому предмету? Скажи, например: «\(cmd.value) по физике»."))
+        }
+        let store = GradeStore.shared
+        if let lid = cmd.lessonID, let old = store.grade(lessonID: lid) { store.remove(id: old.id) }
+        store.add(Grade(subjectID: sid, value: cmd.value, weight: cmd.weight, day: cmd.day, lessonID: cmd.lessonID))
+        let summary = store.summary(subjectID: sid)
+        var reply = "Записал \(cmd.value)\(cmd.weight > 1 ? " (×2)" : "") по предмету «\(subject.displayShort)»."
+        if let avg = summary.averageText, let r = summary.rounded { reply += " Средний \(avg), выходит «\(r)»." }
+        return .result(dialog: IntentDialog(stringLiteral: reply))
+    }
+}
+
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
@@ -184,5 +221,9 @@ struct OmniaShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StopFocusIntent(), phrases: [
             "Останови фокус в \(.applicationName)",
         ], shortTitle: "Остановить фокус", systemImageName: "stop.circle")
+        AppShortcut(intent: AddGradeIntent(), phrases: [
+            "Запиши оценку в \(.applicationName)",
+            "Оценка в \(.applicationName)",
+        ], shortTitle: "Записать оценку", systemImageName: "graduationcap")
     }
 }
