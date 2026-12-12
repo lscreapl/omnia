@@ -108,6 +108,10 @@ struct HomeView: View {
                             ExamsCard(exams: exams, progress: { ExamPrepPlanner.progress(examTitle: $0.title, tasks: all) })
                         }
                     }
+                    if app.modules.isEnabled(.schedule) {
+                        let weak = subjectsNeedingAttention(today: LocalDay(date: context.date))
+                        if !weak.isEmpty { SubjectHealthCard(items: weak) }
+                    }
                     if let review = weekReview(now: context.date) {
                         WeekReviewCard(review: review)
                     }
@@ -138,6 +142,21 @@ struct HomeView: View {
         for t in openTasks { if let s = t.subjectID { subjects[t.id] = s } }
         return TodayDigest.make(today: today, now: TimeOfDay(date: now), lessonsAhead: lessons, openTasks: items,
                                 subjectOf: subjects, lookup: { schedule.lesson(id: $0, around: $1) })
+    }
+
+    /// Subjects with low attendance, weak marks or overdue homework.
+    private func subjectsNeedingAttention(today: LocalDay) -> [SubjectHealth] {
+        guard let subjects = schedule.active?.subjects, !subjects.isEmpty else { return [] }
+        let stats = Dictionary(schedule.attendanceStats(through: today).map { ($0.subjectID, $0) }, uniquingKeysWith: { a, _ in a })
+        var overdue: [UUID: Int] = [:]
+        for t in openTasks {
+            if let sid = t.subjectID, let due = t.due, due < today { overdue[sid, default: 0] += 1 }
+        }
+        let all = subjects.map {
+            SubjectHealth.assess(subjectID: $0.id, name: $0.displayShort, attendance: stats[$0.id],
+                                 grades: GradeStore.shared.summary(subjectID: $0.id), overdue: overdue[$0.id] ?? 0)
+        }
+        return SubjectHealth.needingAttention(all)
     }
 
     /// Weekend look back at the past week and ahead at the next one.
@@ -410,6 +429,35 @@ struct WeekReviewCard: View {
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(review.lines, id: \.self) { line in
                 Text(line).font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// "Требует внимания": subjects slipping on attendance, marks or homework.
+struct SubjectHealthCard: View {
+    let items: [SubjectHealth]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Требует внимания", systemImage: "exclamationmark.circle")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(items) { item in
+                NavigationLink {
+                    SubjectDetailView(subjectID: item.subjectID)
+                } label: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Circle().fill(item.level == .risk ? Color.red : Color.orange).frame(width: 7, height: 7)
+                        Text(item.name).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(item.reasons.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
