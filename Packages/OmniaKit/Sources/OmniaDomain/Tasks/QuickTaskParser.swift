@@ -60,7 +60,7 @@ public enum QuickTaskParser {
     }
 
     /// Subject mentioned in the text: full name, short name, or a declined form ("по физике").
-    static func match(subject text: String, in subjects: [Subject]) -> Subject? {
+    public static func match(subject text: String, in subjects: [Subject]) -> Subject? {
         let t = norm(text)
         let tokens = Set(t.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
         for s in subjects where t.contains(norm(s.name)) { return s }

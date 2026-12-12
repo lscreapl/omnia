@@ -20,6 +20,7 @@ struct LessonDetailSheet: View {
     @State private var showMove = false
     @State private var movedHomework: String?
     @State private var sharedPDF: SharedFile?
+    @State private var caughtUp = false
 
     var body: some View {
         NavigationStack {
@@ -95,6 +96,17 @@ struct LessonDetailSheet: View {
                             .background(isOn ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
+                    }
+                }
+                if CatchUp.applies(to: schedule.marks[lesson.id]) {
+                    let title = CatchUp.title(subject: lesson.subject.displayShort, day: lesson.day)
+                    if caughtUp || hasTask(titled: title) {
+                        Label("Задача «наверстать» уже в списке", systemImage: "checkmark")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        Button("Наверстать к следующей паре", systemImage: "arrow.uturn.forward") {
+                            addCatchUp(lesson, title: title)
+                        }
                     }
                 }
             }
@@ -238,6 +250,23 @@ struct LessonDetailSheet: View {
         return ((try? context.fetch(d)) ?? []).filter {
             LectureMatcher.matches(start: $0.createdAt.addingTimeInterval(-$0.duration), end: $0.createdAt, lesson: lesson)
         }
+    }
+
+    private func hasTask(titled title: String) -> Bool {
+        let d = FetchDescriptor<TaskRecord>(predicate: #Predicate { $0.title == title })
+        return ((try? context.fetchCount(d)) ?? 0) > 0
+    }
+
+    /// A task to get the missed notes, linked to the subject's next lesson so it shows up there.
+    private func addCatchUp(_ lesson: ResolvedLesson, title: String) {
+        let ahead = schedule.lessons(from: lesson.day, through: lesson.day.adding(days: 35))
+        let target = CatchUp.target(after: lesson, in: ahead)
+        if let target { schedule.pin(target) }
+        context.insert(TaskRecord(title: title, notes: CatchUp.notes, dueDay: target?.day ?? lesson.day.adding(days: 7),
+                                  occurrenceID: target?.id, subjectID: lesson.subject.id))
+        try? context.save()
+        schedule.refreshWidgets()
+        caughtUp = true
     }
 
     private func addHomework(_ lesson: ResolvedLesson) {
