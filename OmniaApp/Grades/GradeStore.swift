@@ -50,5 +50,7 @@ final class GradeStore {
 
     private func save() {
         if let data = try? JSONEncoder().encode(grades) { UserDefaults.standard.set(data, forKey: Self.key) }
+        // Deferred: the screenshot seed writes marks while the app model is still being created.
+        Task { @MainActor in AppEnvironment.model.schedule.refreshWidgets() }
     }
 }

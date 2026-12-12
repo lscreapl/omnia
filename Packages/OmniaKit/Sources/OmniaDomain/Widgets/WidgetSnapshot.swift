@@ -13,6 +13,45 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     public var lessons: [Lesson]
     /// Open tasks due soon (nil in snapshots from older app versions).
     public var tasks: [TaskLine]?
+    /// Average mark per subject (nil in snapshots from older app versions).
+    public var grades: [GradeLine]?
+
+    /// One subject's marks for the grades widget.
+    public struct GradeLine: Codable, Sendable, Hashable, Identifiable {
+        public var subjectID: UUID
+        public var shortTitle: String
+        public var colorHex: String
+        /// "4,25"
+        public var average: String
+        /// What it rounds to, 2…5.
+        public var rounded: Int
+        /// Latest marks, newest first (at most 4).
+        public var recent: [Int]
+
+        public var id: UUID { subjectID }
+
+        public init(subjectID: UUID, shortTitle: String, colorHex: String, average: String, rounded: Int, recent: [Int]) {
+            self.subjectID = subjectID
+            self.shortTitle = shortTitle
+            self.colorHex = colorHex
+            self.average = average
+            self.rounded = rounded
+            self.recent = recent
+        }
+
+        /// Subjects with marks, weakest first (then by name).
+        public static func make(subjects: [Subject], grades: [Grade]) -> [GradeLine] {
+            subjects.compactMap { s -> (Double, GradeLine)? in
+                let list = grades.filter { $0.subjectID == s.id }.sorted { $0.dayNumber > $1.dayNumber }
+                let sum = GradeSummary(list)
+                guard let a = sum.average, let avg = sum.averageText, let r = sum.rounded else { return nil }
+                return (a, GradeLine(subjectID: s.id, shortTitle: s.displayShort, colorHex: s.colorHex, average: avg,
+                                     rounded: r, recent: list.prefix(4).map(\.value)))
+            }
+            .sorted { ($0.0, $0.1.shortTitle) < ($1.0, $1.1.shortTitle) }
+            .map(\.1)
+        }
+    }
 
     public struct TaskLine: Codable, Sendable, Hashable, Identifiable {
         public var id: UUID
@@ -76,7 +115,8 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
     }
 
     public init(version: Int = WidgetSnapshot.currentVersion, generatedAt: Date, timetableName: String?,
-                scheduleEnabled: Bool, lessons: [Lesson], tasks: [TaskLine]? = nil) {
+                scheduleEnabled: Bool, lessons: [Lesson], tasks: [TaskLine]? = nil, grades: [GradeLine]? = nil) {
+        self.grades = grades
         self.version = version
         self.generatedAt = generatedAt
         self.timetableName = timetableName
@@ -96,6 +136,7 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
         scheduleEnabled: Bool,
         homework: [UUID: Int] = [:],
         tasks: [HomeworkItem] = [],
+        grades: [Grade] = [],
         now: Date = Date()
     ) -> WidgetSnapshot {
         guard let tt = timetable else {
@@ -118,7 +159,8 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
             return TaskLine(id: t.id, title: t.title, due: l?.day ?? t.dueDay,
                             subject: l?.subject.displayShort, colorHex: l?.subject.colorHex)
         }
-        return WidgetSnapshot(generatedAt: now, timetableName: tt.name, scheduleEnabled: scheduleEnabled, lessons: lessons, tasks: lines)
+        return WidgetSnapshot(generatedAt: now, timetableName: tt.name, scheduleEnabled: scheduleEnabled, lessons: lessons, tasks: lines,
+                              grades: GradeLine.make(subjects: tt.subjects, grades: grades))
     }
 
     /// Lessons that haven't ended yet at `day`/`time`, cancelled ones excluded.
