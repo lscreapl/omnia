@@ -11,6 +11,8 @@ public struct WeekReview: Hashable, Sendable {
     public var nextWeekStart: LocalDay
     /// Subjects whose attendance has dropped below the threshold.
     public var atRisk: [String] = []
+    /// Minutes of focus blocks this week.
+    public var focusMinutes = 0
 
     /// Shown Saturday through Monday (Monday: "this week" has just begun).
     public static func isShown(on day: LocalDay) -> Bool {
@@ -23,7 +25,7 @@ public struct WeekReview: Hashable, Sendable {
     ///   - completedAt: completion days of done tasks.
     ///   - openDue: effective due days of open tasks.
     public static func make(today: LocalDay, pastLessons: [ResolvedLesson], marks: [UUID: AttendanceStatus],
-                            upcomingLessons: [ResolvedLesson], completedAt: [LocalDay], openDue: [LocalDay], atRisk: [String] = []) -> WeekReview {
+                            upcomingLessons: [ResolvedLesson], completedAt: [LocalDay], openDue: [LocalDay], atRisk: [String] = [], focusMinutes: Int = 0) -> WeekReview {
         let weekAgo = today.adding(days: -7)
         let start = today.weekday == .monday ? today : today.mondayOfWeek.adding(days: 7)
         let end = start.adding(days: 6)
@@ -43,12 +45,13 @@ public struct WeekReview: Hashable, Sendable {
             attended: attended, missed: missed,
             nextWeekLessons: next.count, nextWeekFirst: next.first,
             nextWeekDue: openDue.filter { $0 >= start && $0 <= end }.count,
-            nextWeekStart: start, atRisk: atRisk)
+            nextWeekStart: start, atRisk: atRisk, focusMinutes: focusMinutes)
     }
 
     public var lines: [String] {
         var out: [String] = []
         if tasksDone > 0 { out.append("Сделано за неделю: \(RussianPlural.count(tasksDone, "задача", "задачи", "задач"))") }
+        if focusMinutes > 0 { out.append("В фокусе: \(FocusStats.format(minutes: focusMinutes))") }
         if attended + missed > 0 {
             out.append("Пары: был на \(attended), пропустил \(missed)")
         }

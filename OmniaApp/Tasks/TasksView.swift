@@ -95,6 +95,7 @@ struct TaskRow: View {
     @Environment(\.modelContext) private var context
     @Environment(ScheduleModel.self) private var schedule
     @State private var prepDay: PrepTarget?
+    @State private var showFocus = false
 
     struct PrepTarget: Identifiable {
         let day: LocalDay
@@ -141,11 +142,13 @@ struct TaskRow: View {
                         Button("Без срока", systemImage: "calendar.badge.minus") { reschedule(to: nil) }
                     }
                 }
+                FocusStartMenu(title: task.title, subjectID: task.subjectID, taskID: task.id) { showFocus = true }
                 if UpcomingExams.isExam(task.title), let day = captionAndDay?.1, day > LocalDay.today() {
                     Button("Спланировать подготовку", systemImage: "list.bullet.clipboard") { prepDay = PrepTarget(day: day) }
                 }
             }
         }
+        .sheet(isPresented: $showFocus) { FocusSheet() }
         .sheet(item: $prepDay) { target in
             ExamPrepSheet(exam: task, examDay: target.day)
         }

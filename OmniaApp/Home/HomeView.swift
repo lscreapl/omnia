@@ -13,6 +13,8 @@ struct HomeView: View {
     @State private var showModules = false
     @State private var query = ""
     @State private var showQuickAdd = false
+    @State private var showFocus = false
+    private let focus = FocusModel.shared
     private let weather = WeatherModel.shared
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -35,6 +37,10 @@ struct HomeView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button("Фокус 25 мин", systemImage: "timer") {
+                        focus.start(title: "Учёба", minutes: 25)
+                        showFocus = true
+                    }
                     Button("Модули", systemImage: "square.grid.2x2") { showModules = true }
                     NavigationLink {
                         SettingsView()
@@ -49,6 +55,9 @@ struct HomeView: View {
         .sheet(isPresented: $showModules) {
             ModulesSettingsView()
         }
+        .sheet(isPresented: $showFocus) {
+            FocusSheet()
+        }
         .sheet(isPresented: $showQuickAdd) {
             QuickAddSheet(kind: app.modules.isEnabled(.tasks) ? .task : .note)
         }
@@ -59,6 +68,9 @@ struct HomeView: View {
             let digest = makeDigest(now: context.date)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let session = focus.active {
+                        FocusCard(session: session, now: context.date) { showFocus = true }
+                    }
                     if app.modules.isEnabled(.schedule) {
                         NextLessonCard(digest: digest, weather: departureWarning(for: digest, now: context.date))
                     }
@@ -124,8 +136,9 @@ struct HomeView: View {
             openDue: useTasks ? openTasks.compactMap(\.due) : [],
             atRisk: useSchedule ? schedule.attendanceStats(through: today)
                 .filter { $0.absencesLeft() == nil && $0.rate != nil }
-                .compactMap { schedule.active?.subject(id: $0.subjectID)?.displayShort } : [])
-        return review.tasksDone + review.attended + review.missed + review.nextWeekLessons + review.nextWeekDue + review.atRisk.count > 0 ? review : nil
+                .compactMap { schedule.active?.subject(id: $0.subjectID)?.displayShort } : [],
+            focusMinutes: focus.totalThisWeek(now: now))
+        return review.tasksDone + review.attended + review.missed + review.nextWeekLessons + review.nextWeekDue + review.atRisk.count + review.focusMinutes > 0 ? review : nil
     }
 
     /// The latest lesson that ended today and has no attendance mark yet.
