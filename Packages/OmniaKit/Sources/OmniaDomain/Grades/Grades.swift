@@ -88,3 +88,31 @@ extension Grade {
             .sorted { $0.dayNumber > $1.dayNumber }
     }
 }
+
+/// How the average moved over time: one point per day that got a mark.
+public enum GradeTrend {
+    public struct Point: Hashable, Sendable {
+        public var day: LocalDay
+        /// Cumulative weighted average up to and including this day.
+        public var average: Double
+    }
+
+    public static func running(_ grades: [Grade]) -> [Point] {
+        var sum = 0, weight = 0
+        var out: [Point] = []
+        for (dayNumber, group) in Dictionary(grouping: grades, by: \.dayNumber).sorted(by: { $0.key < $1.key }) {
+            for g in group { sum += g.value * g.weight; weight += g.weight }
+            out.append(Point(day: LocalDay(dayNumber: dayNumber), average: Double(sum) / Double(weight)))
+        }
+        return out
+    }
+
+    /// Change of the average over the last `days` (nil without marks before and inside the window).
+    public static func change(_ grades: [Grade], today: LocalDay, days: Int = 14) -> Double? {
+        let cutoff = today.adding(days: -days).dayNumber
+        let before = grades.filter { $0.dayNumber <= cutoff }
+        guard !before.isEmpty, before.count < grades.count,
+              let old = GradeSummary(before).average, let now = GradeSummary(grades).average else { return nil }
+        return now - old
+    }
+}

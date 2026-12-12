@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import OmniaDomain
 
 /// Colour for a mark: calm, only the low ones stand out.
@@ -26,6 +27,33 @@ struct GradeBadge: View {
     }
 }
 
+/// Running average over time, with the 2…5 scale fixed so small moves don't look dramatic.
+struct GradeTrendChart: View {
+    let grades: [Grade]
+
+    var body: some View {
+        let points = GradeTrend.running(grades)
+        if points.count >= 2 {
+            Chart(points, id: \.day) { p in
+                LineMark(x: .value("День", p.day.date() ?? .now), y: .value("Средний", p.average))
+                    .interpolationMethod(.monotone)
+                PointMark(x: .value("День", p.day.date() ?? .now), y: .value("Средний", p.average))
+                    .symbolSize(18)
+            }
+            .chartYScale(domain: 2...5)
+            .chartYAxis { AxisMarks(values: [2, 3, 4, 5]) }
+            .frame(height: 120)
+        }
+    }
+}
+
+/// "↑ +0,3 за 2 недели"
+func gradeChangeText(_ grades: [Grade]) -> String? {
+    guard let ch = GradeTrend.change(grades, today: .today()), abs(ch) >= 0.05 else { return nil }
+    let v = String(format: "%.1f", abs(ch)).replacingOccurrences(of: ".", with: ",")
+    return (ch > 0 ? "↑ +" : "↓ −") + v + " за 2 недели"
+}
+
 /// "Оценки" inside a subject: average, next-mark hint, history.
 struct SubjectGradesSection: View {
     let subjectID: UUID
@@ -41,6 +69,8 @@ struct SubjectGradesSection: View {
                     Text("\(avg) → «\(r)»").foregroundStyle(r <= 3 ? Color.orange : Color.secondary)
                 }
                 if let hint = summary.hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+                if let change = gradeChangeText(list) { Text(change).font(.caption).foregroundStyle(.secondary) }
+                GradeTrendChart(grades: list)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(list) { g in
@@ -137,6 +167,10 @@ struct GradesOverviewView: View {
                 Section {
                     LabeledContent("Общий средний", value: avg)
                     LabeledContent("Оценок", value: "\(all.count)")
+                    if let change = gradeChangeText(store.grades) {
+                        Text(change).font(.caption).foregroundStyle(.secondary)
+                    }
+                    GradeTrendChart(grades: store.grades)
                 }
             }
             Section {
