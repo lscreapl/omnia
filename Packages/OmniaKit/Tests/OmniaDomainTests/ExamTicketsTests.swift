@@ -98,3 +98,21 @@ import Testing
         #expect(t.answer == nil)
     }
 }
+
+@Suite struct TicketCheckTests {
+    @Test func parsesMarkAndFeedback() {
+        let v = TicketCheck.parse("**Оценка: 4**\nОпределение верное.\nНе сказано про геометрический смысл.")
+        #expect(v.mark == 4 && v.suggestedState == .known)
+        #expect(v.feedback == "Определение верное.\nНе сказано про геометрический смысл.")
+        let low = TicketCheck.parse("Оценка — 3 из 5\nМало.")
+        #expect(low.mark == 3 && low.suggestedState == .review)
+        #expect(TicketCheck.parse("Хорошо").mark == nil)
+    }
+
+    @Test func requestIncludesOutlineWhenPresent() {
+        let t = ExamTicket(number: 2, title: "Интеграл", answer: "Первообразная")
+        let r = TicketCheck.request(ticket: t, transcript: "это площадь")
+        #expect(r.contains("План ответа:\nПервообразная") && r.hasSuffix("Ответ студента:\nэто площадь"))
+        #expect(!TicketCheck.request(ticket: ExamTicket(number: 1, title: "A"), transcript: "x").contains("План"))
+    }
+}
