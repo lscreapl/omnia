@@ -30,6 +30,14 @@ struct TodayView: View {
                         }
                         if let room = next.occurrence.room ?? next.subject.defaultRoom { LabeledContent("Аудитория", value: room) }
                         ForEach(digest.homeworkForNext) { Label($0.task.title, systemImage: "book") }
+                        let links = archive.links[next.subject.id] ?? []
+                        if !links.isEmpty {
+                            HStack {
+                                ForEach(links) { link in
+                                    Link(destination: link.url) { Label(link.title, systemImage: link.symbol) }
+                                }
+                            }
+                        }
                     }
                 }
                 Section("Пары сегодня") {
