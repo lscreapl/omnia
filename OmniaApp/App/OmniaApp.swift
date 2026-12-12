@@ -77,6 +77,7 @@ final class AppModel {
         }
         schedule = ScheduleModel(repository: ScheduleRepository(context: context))
         schedule.scheduleEnabled = modules.isEnabled(.schedule)
+        schedule.weatherEnabled = modules.isEnabled(.weather)
     }
 
     private func save() {
@@ -84,6 +85,7 @@ final class AppModel {
             UserDefaults.standard.set(data, forKey: ModuleSettings.defaultsKey)
         }
         schedule.scheduleEnabled = modules.isEnabled(.schedule)
+        schedule.weatherEnabled = modules.isEnabled(.weather)
         schedule.refreshWidgets()
     }
 }
