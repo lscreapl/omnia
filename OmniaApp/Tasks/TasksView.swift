@@ -78,9 +78,6 @@ struct TasksView: View {
         .sheet(isPresented: $showPlan) { PlanWeekSheet(tasks: plannable) }
     }
 
-    /// Open tasks with neither a date nor a lesson.
-    private var undated: [TaskRecord] { open.filter { $0.due == nil && $0.occurrenceID == nil } }
-
     /// What "Распланировать неделю" spreads out: undated tasks and own-dated ones that are overdue
     /// (homework linked to a lesson keeps following its lesson).
     private var plannable: [TaskRecord] {
