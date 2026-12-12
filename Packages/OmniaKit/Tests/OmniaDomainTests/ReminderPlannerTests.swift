@@ -32,6 +32,15 @@ import Testing
         #expect(r.body.hasPrefix("Через 10 мин"))
     }
 
+    @Test func subjectExtraLine() throws {
+        let f = Fixture()
+        let all = lessons(f)
+        let first = try #require(all.first)
+        let plan = ReminderPlanner.plan(lessons: all, homework: [], settings: lessonsOn, now: at(monday, 0), calendar: calendar,
+                                        subjectExtras: [first.subject.id: "Карточки: 5 к повторению"])
+        #expect(plan.first?.body.hasSuffix("\nКарточки: 5 к повторению") == true)
+    }
+
     @Test func disabledProducesNothing() {
         let f = Fixture()
         let plan = ReminderPlanner.plan(lessons: lessons(f), homework: [], settings: ReminderSettings(), now: at(monday, 0), calendar: calendar)
