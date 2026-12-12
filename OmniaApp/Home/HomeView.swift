@@ -74,6 +74,13 @@ struct HomeView: View {
                     if app.modules.isEnabled(.schedule) {
                         NextLessonCard(digest: digest, weather: departureWarning(for: digest, now: context.date))
                     }
+                    if app.modules.isEnabled(.schedule), focus.active == nil,
+                       let window = FreeWindow.current(today: LocalDay(date: context.date), now: TimeOfDay(date: context.date),
+                                                       lessons: schedule.lessons(from: LocalDay(date: context.date), through: LocalDay(date: context.date))) {
+                        FreeWindowCard(window: window, homework: digest.nextLesson?.id == window.next.id ? digest.homeworkForNext.first?.task : nil) {
+                            showFocus = true
+                        }
+                    }
                     if app.modules.isEnabled(.schedule), let lesson = unmarkedLesson(now: context.date) {
                         AttendancePromptCard(lesson: lesson)
                     }
@@ -432,5 +439,36 @@ struct ExamsCard: View {
             .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// "Окно" between lessons, with a one-tap focus block for the next lesson's homework.
+struct FreeWindowCard: View {
+    let window: FreeWindow
+    let homework: HomeworkItem?
+    let onStart: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Окно \(FocusStats.format(minutes: window.minutesLeft))", systemImage: "cup.and.saucer")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("До «\(window.next.subject.displayShort)» в \(window.next.time.start)")
+                .font(.subheadline)
+            if let minutes = window.suggestedFocus(lengths: FocusModel.lengths) {
+                Button {
+                    FocusModel.shared.start(title: homework?.title ?? window.next.subject.name, minutes: minutes,
+                                            subjectID: window.next.subject.id, taskID: homework?.id)
+                    onStart()
+                } label: {
+                    Label(homework.map { "Фокус \(FocusStats.format(minutes: minutes)): \($0.title)" }
+                          ?? "Фокус \(FocusStats.format(minutes: minutes))", systemImage: "timer")
+                        .lineLimit(1)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
