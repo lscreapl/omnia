@@ -16,6 +16,7 @@ struct SubjectDetailView: View {
     @State private var openLesson: ResolvedLesson?
     @State private var showFocus = false
     @State private var photoRevision = 0
+    @State private var termPDF: SharedFile?
 
     var body: some View {
         if let subject = schedule.active?.subject(id: subjectID) {
@@ -112,6 +113,14 @@ struct SubjectDetailView: View {
                 }
             }
 
+            Section {
+                Button("Конспект за семестр (PDF)", systemImage: "doc.richtext") {
+                    termPDF = makeTermNotes(subject, past: past)
+                }
+            } footer: {
+                Text("Все пары с заметками, домашкой, оценками, сводками записей и фото доски — одним файлом для подготовки.")
+            }
+
             if !lectures.isEmpty {
                 Section("Записи пар") {
                     ForEach(lectures) { rec in
@@ -135,6 +144,35 @@ struct SubjectDetailView: View {
         .sheet(item: $openLesson) { l in
             LessonDetailSheet(lessonID: l.id, day: l.day)
         }
+        .sheet(item: $termPDF) { file in
+            ActivityView(items: [file.url])
+        }
+    }
+
+    /// Every held lesson that has anything in it, oldest first, in one PDF.
+    private func makeTermNotes(_ subject: Subject, past: [ResolvedLesson]) -> SharedFile? {
+        let allTasks = (try? context.fetch(FetchDescriptor<TaskRecord>())) ?? []
+        let lessons = past.filter { $0.occurrence.status == .scheduled }.sorted { ($0.day, $0.time.start) < ($1.day, $1.time.start) }
+        let items: [(LessonNotes, [URL])] = lessons.compactMap { l in
+            let recs = recordings.filter { r in
+                let end = r.createdAt, start = end.addingTimeInterval(-r.duration)
+                return LectureMatcher.matches(start: start, end: end, lesson: l)
+            }
+            let photos = LessonPhotoStore.photos(l.id)
+            let notes = LessonNotes(
+                subject: subject.name, day: l.day, time: l.time.description, room: l.occurrence.room,
+                note: l.occurrence.note,
+                homework: allTasks.filter { $0.occurrenceID == l.id }.map { (title: $0.title, isDone: $0.isDone) },
+                grade: GradeStore.shared.grade(lessonID: l.id)?.value,
+                recordings: recs.map { (title: $0.title, text: $0.summary ?? $0.transcript ?? "") },
+                photoCount: photos.count)
+            return notes.isEmpty ? nil : (notes, photos)
+        }
+        let cover = (title: subject.name,
+                     subtitle: [subject.teacher, RussianPlural.count(items.count, "занятие", "занятия", "занятий") + " с записями"]
+                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+        let safe = String(subject.name.map { "/\\:?*\"<>|".contains($0) ? "_" : $0 })
+        return LessonNotesPDF.make(fileName: "Конспект_" + safe, cover: cover, lessons: items).map(SharedFile.init(url:))
     }
 
     private func addHomework() {
