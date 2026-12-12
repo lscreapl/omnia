@@ -38,7 +38,7 @@ public enum Flashcards {
     /// One card per line: "вопрос — ответ", "вопрос - ответ", "вопрос: ответ" or "вопрос\tответ".
     /// `dashesOnly` skips "вопрос: ответ", for free text like lesson notes ("Контрольная: принести калькулятор").
     public static func parse(_ text: String, dashesOnly: Bool = false) -> [Flashcard] {
-        let separators = dashesOnly ? ["\t", " — ", " – ", " - "] : ["\t", " — ", " – ", " - ", ": "]
+        let separators = dashesOnly ? ["\t", " — ", " – ", " - "] : ["\t", " — ", " – ", " - ", ": ", ";"]
         return text.split(whereSeparator: \.isNewline).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
             for sep in separators {
@@ -50,6 +50,11 @@ public enum Flashcards {
             }
             return nil
         }
+    }
+
+    /// "вопрос — ответ" lines, readable and importable back.
+    public static func export(_ cards: [Flashcard]) -> String {
+        cards.map { "\($0.front) — \($0.back)" }.joined(separator: "\n")
     }
 
     /// Due cards, most forgotten first, at most `limit`.
