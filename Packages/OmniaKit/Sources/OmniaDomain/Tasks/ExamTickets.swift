@@ -80,3 +80,15 @@ extension ExamTickets {
         return out
     }
 }
+
+extension ExamTickets {
+    /// The soonest exam that still has tickets to learn, for a "free window" suggestion.
+    public static func drillCandidate(_ exams: [UpcomingExams.Entry],
+                                      tickets: (UUID) -> [ExamTicket]) -> (exam: UpcomingExams.Entry, left: Int)? {
+        for e in exams.sorted(by: { $0.day < $1.day }) {
+            let left = tickets(e.id).filter { $0.state != .known }.count
+            if left > 0 { return (e, left) }
+        }
+        return nil
+    }
+}

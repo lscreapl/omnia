@@ -89,7 +89,8 @@ struct HomeView: View {
                     if app.modules.isEnabled(.schedule), focus.active == nil,
                        let window = FreeWindow.current(today: LocalDay(date: context.date), now: TimeOfDay(date: context.date),
                                                        lessons: schedule.lessons(from: LocalDay(date: context.date), through: LocalDay(date: context.date))) {
-                        FreeWindowCard(window: window, homework: digest.nextLesson?.id == window.next.id ? digest.homeworkForNext.first?.task : nil) {
+                        FreeWindowCard(window: window, homework: digest.nextLesson?.id == window.next.id ? digest.homeworkForNext.first?.task : nil,
+                                       drill: ticketDrill(today: LocalDay(date: context.date))) {
                             showFocus = true
                         }
                     }
@@ -142,6 +143,13 @@ struct HomeView: View {
         for t in openTasks { if let s = t.subjectID { subjects[t.id] = s } }
         return TodayDigest.make(today: today, now: TimeOfDay(date: now), lessonsAhead: lessons, openTasks: items,
                                 subjectOf: subjects, lookup: { schedule.lesson(id: $0, around: $1) })
+    }
+
+    /// The soonest exam (within 3 weeks) with tickets left to learn.
+    private func ticketDrill(today: LocalDay) -> (exam: UpcomingExams.Entry, left: Int)? {
+        let exams = UpcomingExams.find(openTasks.map { (id: $0.id, title: $0.title, due: $0.due) },
+                                       today: today, horizon: 21, limit: 5)
+        return ExamTickets.drillCandidate(exams) { ExamTicketStore.shared.tickets(for: $0) }
     }
 
     /// Subjects with low attendance, weak marks or overdue homework.
@@ -511,7 +519,9 @@ struct ExamsCard: View {
 struct FreeWindowCard: View {
     let window: FreeWindow
     let homework: HomeworkItem?
+    var drill: (exam: UpcomingExams.Entry, left: Int)? = nil
     let onStart: () -> Void
+    @State private var showDrill = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -530,6 +540,18 @@ struct FreeWindowCard: View {
                         .lineLimit(1)
                 }
                 .buttonStyle(.bordered)
+            }
+            if let drill {
+                Button {
+                    showDrill = true
+                } label: {
+                    Label("Билеты «\(drill.exam.title)»: осталось \(drill.left)", systemImage: "rectangle.on.rectangle.angled")
+                        .lineLimit(1)
+                }
+                .buttonStyle(.bordered)
+                .fullScreenCover(isPresented: $showDrill) {
+                    TicketDrillView(examID: drill.exam.id, examTitle: drill.exam.title)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

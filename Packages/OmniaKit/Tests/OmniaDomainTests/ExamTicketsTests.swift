@@ -48,4 +48,16 @@ import Testing
                                            settings: s, now: now, morningExtras: [today: [lines[today]!]])
         #expect(planned.first?.body.contains("Билеты «Зачёт»: 4 на сегодня") == true)
     }
+
+    @Test func candidate() {
+        let today = LocalDay(year: 2026, month: 12, day: 12)
+        let a = UpcomingExams.Entry(id: UUID(), title: "Зачёт", day: today.adding(days: 3), daysLeft: 3)
+        let b = UpcomingExams.Entry(id: UUID(), title: "Экзамен", day: today.adding(days: 9), daysLeft: 9)
+        var learned = ExamTickets.make(from: "q")
+        learned[0].state = .known
+        let map: [UUID: [ExamTicket]] = [a.id: learned, b.id: ExamTickets.make(from: "x\ny")]
+        let c = ExamTickets.drillCandidate([b, a]) { map[$0] ?? [] }
+        #expect(c?.exam.id == b.id && c?.left == 2)
+        #expect(ExamTickets.drillCandidate([a]) { map[$0] ?? [] } == nil)
+    }
 }
