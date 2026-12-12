@@ -54,10 +54,12 @@ final class FocusModel {
     }
 
     private func endLiveActivities() {
-        let activities = Activity<FocusActivityAttributes>.activities
-        guard !activities.isEmpty else { return }
-        Task {
-            for a in activities { await a.end(nil, dismissalPolicy: .immediate) }
+        guard !Activity<FocusActivityAttributes>.activities.isEmpty else { return }
+        // Fetch and end them off the main actor so no Activity crosses isolation.
+        Task.detached {
+            for a in Activity<FocusActivityAttributes>.activities {
+                await a.end(nil, dismissalPolicy: .immediate)
+            }
         }
     }
 
