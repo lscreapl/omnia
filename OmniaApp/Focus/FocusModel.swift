@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UserNotifications
+import ActivityKit
 import OmniaDomain
 
 /// The running focus block (survives app restarts) and the log of finished ones.
@@ -29,6 +30,7 @@ final class FocusModel {
         active = s
         persist()
         scheduleEndNotification(for: s)
+        startLiveActivity(for: s)
     }
 
     /// Ends the running block (early or on time) and logs it if it was long enough.
@@ -38,6 +40,27 @@ final class FocusModel {
         active = nil
         persist()
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
+        endLiveActivities()
+    }
+
+    // MARK: Live Activity
+
+    private func startLiveActivity(for s: FocusSession) {
+        endLiveActivities()
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let state = FocusActivityAttributes.ContentState(start: s.start, end: s.plannedEnd)
+        _ = try? Activity.request(attributes: FocusActivityAttributes(title: s.title),
+                                  content: ActivityContent(state: state, staleDate: s.plannedEnd))
+    }
+
+    private func endLiveActivities() {
+        guard !Activity<FocusActivityAttributes>.activities.isEmpty else { return }
+        // Fetch and end them off the main actor so no Activity crosses isolation.
+        Task.detached {
+            for a in Activity<FocusActivityAttributes>.activities {
+                await a.end(nil, dismissalPolicy: .immediate)
+            }
+        }
     }
 
     func minutesThisWeek(subjectID: UUID?, now: Date = Date()) -> Int {
