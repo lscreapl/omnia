@@ -30,4 +30,12 @@ import Testing
         #expect(Flashcards.caption([a, b, c], today: today) == "3 карточки · 2 к повторению")
         #expect(Flashcards.caption([c], today: today) == "1 карточка · всё повторено")
     }
+
+    @Test func morning() {
+        let a = Flashcard(front: "a", back: "1", box: 1, due: today.adding(days: 1))
+        let lines = Flashcards.morningLines([a], today: today, days: 3)
+        #expect(lines[today] == nil)
+        #expect(lines[today.adding(days: 1)] == "Карточки: 1 к повторению")
+        #expect(lines.count == 2)
+    }
 }

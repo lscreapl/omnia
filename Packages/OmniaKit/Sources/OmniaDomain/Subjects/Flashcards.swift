@@ -63,4 +63,15 @@ public enum Flashcards {
         let total = RussianPlural.count(cards.count, "карточка", "карточки", "карточек")
         return due == 0 ? total + " · всё повторено" : total + " · \(due) к повторению"
     }
+
+    /// Morning-summary lines for the next `days` days: "Карточки: 12 к повторению".
+    public static func morningLines(_ cards: [Flashcard], today: LocalDay, days: Int = 7) -> [LocalDay: String] {
+        var out: [LocalDay: String] = [:]
+        for i in 0..<days {
+            let d = today.adding(days: i)
+            let n = cards.filter { $0.isDue(today: d) }.count
+            if n > 0 { out[d] = "Карточки: \(n) к повторению" }
+        }
+        return out
+    }
 }

@@ -42,6 +42,7 @@ final class FlashcardStore {
     private func set(_ list: [Flashcard], subjectID: UUID) {
         cards[subjectID] = list.isEmpty ? nil : list
         if let data = try? JSONEncoder().encode(cards) { UserDefaults.standard.set(data, forKey: Self.key) }
+        Task { @MainActor in AppEnvironment.model.schedule.refreshReminders() }
     }
 }
 
