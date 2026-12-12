@@ -56,6 +56,8 @@ enum TaskCompletion {
         }
         context.insert(next)
         store.set(rule, for: next.id)
+        let steps = TaskSubtaskStore.shared.steps(for: task.id)
+        if !steps.isEmpty { TaskSubtaskStore.shared.set(Subtasks.reset(steps), for: next.id) }
         store.set(nil, for: task.id)
     }
 }
