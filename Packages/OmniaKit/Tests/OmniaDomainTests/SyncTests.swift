@@ -38,7 +38,8 @@ enum ArchiveFixture {
             grades: [Grade(subjectID: tt.subjects[0].id, value: 5, day: monday, lessonID: cancelled.id)],
             focus: [FocusSession(title: "Матанализ", subjectID: tt.subjects[0].id, start: created, plannedMinutes: 25, minutes: 25)],
             steps: [homeworkID: [Subtask(title: "№1", isDone: true), Subtask(title: "№2")]],
-            tickets: [homeworkID: ExamTickets.make(from: "Пределы\nПроизводная")]
+            tickets: [homeworkID: ExamTickets.make(from: "Пределы\nПроизводная")],
+            links: [tt.subjects[0].id: [SubjectLink(title: "Чат", url: URL(string: "https://t.me/x")!)]]
         )
     }
 }

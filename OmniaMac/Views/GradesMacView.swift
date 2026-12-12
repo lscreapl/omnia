@@ -39,6 +39,14 @@ struct GradesMacView: View {
                             Text(list.prefix(20).map { String($0.value) + ($0.weight > 1 ? "×\($0.weight)" : "") }.joined(separator: "  "))
                                 .font(.callout.monospacedDigit())
                         }
+                        let links = archive.links[subject.id] ?? []
+                        if !links.isEmpty {
+                            HStack {
+                                ForEach(links) { link in
+                                    Link(destination: link.url) { Label(link.title, systemImage: link.symbol) }.font(.caption)
+                                }
+                            }
+                        }
                         let extra = [s.hint, focus[subject.id].map { "фокус " + FocusStats.format(minutes: $0) }].compactMap { $0 }
                         if !extra.isEmpty {
                             Text(extra.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)

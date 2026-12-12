@@ -41,7 +41,8 @@ enum ServerSync {
             grades: GradeStore.shared.grades,
             focus: FocusModel.shared.log,
             steps: TaskSubtaskStore.shared.steps,
-            tickets: ExamTicketStore.shared.tickets
+            tickets: ExamTicketStore.shared.tickets,
+            links: SubjectLinkStore.shared.links
         )
     }
 
