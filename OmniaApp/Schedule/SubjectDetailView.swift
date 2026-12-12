@@ -15,6 +15,7 @@ struct SubjectDetailView: View {
     @State private var newHomework = ""
     @State private var openLesson: ResolvedLesson?
     @State private var showFocus = false
+    @State private var photoRevision = 0
 
     var body: some View {
         if let subject = schedule.active?.subject(id: subjectID) {
@@ -93,6 +94,17 @@ struct SubjectDetailView: View {
                     Button("Добавить", systemImage: "plus.circle.fill", action: addHomework)
                         .labelStyle(.iconOnly)
                         .disabled(newHomework.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+
+            let photos = LessonPhotoStore.photos(lessons: past.map(\.id).reversed()).map(\.url)
+            if !photos.isEmpty {
+                Section("Фото с пар") {
+                    PhotoStrip(urls: photos) { url in
+                        LessonPhotoStore.delete(url)
+                        photoRevision += 1
+                    }
+                    .id(photoRevision)
                 }
             }
 
