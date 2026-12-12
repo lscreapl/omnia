@@ -15,6 +15,11 @@ public enum AttendanceStatus: String, Codable, Sendable, CaseIterable, Hashable 
         }
     }
 
+    /// Fits a narrow button.
+    public var shortTitleRu: String {
+        self == .excused ? "Уваж." : titleRu
+    }
+
     public var symbol: String {
         switch self {
         case .present: "checkmark.circle.fill"

@@ -179,7 +179,7 @@ struct AttendancePromptCard: View {
                     } label: {
                         VStack(spacing: 2) {
                             Image(systemName: status.symbol)
-                            Text(status.titleRu).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(status.shortTitleRu).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity, minHeight: 36)
                     }
