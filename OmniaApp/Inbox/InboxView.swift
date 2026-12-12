@@ -10,6 +10,7 @@ struct InboxView: View {
     private var items: [InboxRecord]
     @State private var text = ""
     @FocusState private var focused: Bool
+    @State private var showTriage = false
 
     var body: some View {
         List {
@@ -63,7 +64,13 @@ struct InboxView: View {
             }
         }
         .navigationTitle("Входящие")
+        .sheet(isPresented: $showTriage) { InboxTriageSheet() }
         .toolbar {
+            if items.count > 1 {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Разобрать", systemImage: "rectangle.stack") { showTriage = true }
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Сохранить", action: add).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
