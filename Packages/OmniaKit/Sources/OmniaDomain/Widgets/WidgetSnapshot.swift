@@ -170,6 +170,17 @@ public struct WidgetSnapshot: Codable, Sendable, Hashable {
             .prefix(limit))
     }
 
+    /// The lesson worth a Live Activity at `now`: one in progress or starting within `lead` minutes,
+    /// plus the one after it on the same day.
+    public func liveLesson(at now: Date, lead: Int = 15, calendar: Calendar = .current) -> (lesson: Lesson, next: Lesson?)? {
+        let day = LocalDay(date: now, calendar: calendar)
+        let time = TimeOfDay(minutes: calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now))
+        let soon = upcoming(after: day, time: time, limit: 2)
+        guard let first = soon.first, first.day == day, first.start.minutes - time.minutes <= lead else { return nil }
+        let next = soon.dropFirst().first.flatMap { $0.day == day ? $0 : nil }
+        return (first, next)
+    }
+
     public func lessons(on day: LocalDay) -> [Lesson] {
         lessons.filter { $0.day == day }
     }

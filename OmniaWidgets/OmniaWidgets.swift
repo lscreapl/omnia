@@ -11,6 +11,7 @@ struct OmniaWidgetsBundle: WidgetBundle {
         ExamWidget()
         GradesWidget()
         FocusLiveActivity()
+        LessonLiveActivity()
     }
 }
 
