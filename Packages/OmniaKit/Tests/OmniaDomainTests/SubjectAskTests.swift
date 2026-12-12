@@ -46,3 +46,23 @@ import Testing
         #expect(a.askSources(subjectID: tt.subjects[1].id, today: monday).isEmpty)
     }
 }
+
+@Suite struct LectureCardsTests {
+    @Test func parsesNumberedBoldLinesAndSkipsKnown() {
+        let reply = """
+        Вот карточки:
+        1. **Что такое предел?** — Число, к которому стремится функция
+        2. Производная sin x — cos x
+        - Производная sin x — cos x
+        3. Без разделителя
+        """
+        let cards = LectureCards.parse(reply, existing: [Flashcard(front: "что такое предел?", back: "x")])
+        #expect(cards.map(\.front) == ["Производная sin x"])
+        #expect(cards.first?.back == "cos x")
+    }
+
+    @Test func requestTrimsLongTranscript() {
+        let r = LectureCards.request(transcript: String(repeating: "а", count: 20_000), summary: "Кратко", limit: 1_000)
+        #expect(r.hasPrefix("Сводка:\nКратко\n\nТекст лекции:\n") && r.hasSuffix("…") && r.count < 1_100)
+    }
+}
