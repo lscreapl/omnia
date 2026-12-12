@@ -27,8 +27,12 @@ public enum UpcomingExams {
 
     private static let stems = ["экзамен", "зачет", "зачёт", "контрольн", "коллоквиум", "сессия", "защита", "кр по", "тест по"]
 
+    static let prepPrefixes = ["подготовка:", "повторить все:", "готовиться к", "подготовиться к"]
+
     public static func isExam(_ title: String) -> Bool {
         let t = title.lowercased().replacingOccurrences(of: "ё", with: "е")
+        // Preparation tasks made by ExamPrepPlanner mention the exam but aren't one.
+        if prepPrefixes.contains(where: { t.hasPrefix($0) }) { return false }
         return stems.contains { t.contains($0.replacingOccurrences(of: "ё", with: "е")) }
     }
 

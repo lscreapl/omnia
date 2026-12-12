@@ -94,6 +94,12 @@ struct TaskRow: View {
     @Bindable var task: TaskRecord
     @Environment(\.modelContext) private var context
     @Environment(ScheduleModel.self) private var schedule
+    @State private var prepDay: PrepTarget?
+
+    struct PrepTarget: Identifiable {
+        let day: LocalDay
+        var id: Int { day.dayNumber }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -135,7 +141,13 @@ struct TaskRow: View {
                         Button("Без срока", systemImage: "calendar.badge.minus") { reschedule(to: nil) }
                     }
                 }
+                if UpcomingExams.isExam(task.title), let day = captionAndDay?.1, day > LocalDay.today() {
+                    Button("Спланировать подготовку", systemImage: "list.bullet.clipboard") { prepDay = PrepTarget(day: day) }
+                }
             }
+        }
+        .sheet(item: $prepDay) { target in
+            ExamPrepSheet(exam: task, examDay: target.day)
         }
     }
 
