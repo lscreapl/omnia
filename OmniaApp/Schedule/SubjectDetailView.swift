@@ -18,6 +18,7 @@ struct SubjectDetailView: View {
     @State private var photoRevision = 0
     @State private var termPDF: SharedFile?
     @State private var askSources: [SubjectAsk.Source]?
+    @State private var quizSources: [SubjectAsk.Source]?
 
     var body: some View {
         if let subject = schedule.active?.subject(id: subjectID) {
@@ -69,6 +70,9 @@ struct SubjectDetailView: View {
                 FocusStartMenu(title: subject.name, subjectID: subject.id) { showFocus = true }
                 Button("Спросить по конспектам", systemImage: "sparkles") {
                     askSources = askMaterial(past: past, lectures: lectures)
+                }
+                Button("Тест по конспектам", systemImage: "checklist") {
+                    quizSources = askMaterial(past: past, lectures: lectures)
                 }
             }
 
@@ -153,6 +157,9 @@ struct SubjectDetailView: View {
         }
         .sheet(isPresented: Binding { askSources != nil } set: { if !$0 { askSources = nil } }) {
             SubjectAskSheet(subjectName: subject.name, sources: askSources ?? [])
+        }
+        .sheet(isPresented: Binding { quizSources != nil } set: { if !$0 { quizSources = nil } }) {
+            SubjectQuizSheet(subjectID: subjectID, subjectName: subject.name, sources: quizSources ?? [])
         }
     }
 
