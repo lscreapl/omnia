@@ -14,6 +14,7 @@ struct SubjectDetailView: View {
     @State private var runner = VoiceJobRunner()
     @State private var newHomework = ""
     @State private var openLesson: ResolvedLesson?
+    @State private var showFocus = false
 
     var body: some View {
         if let subject = schedule.active?.subject(id: subjectID) {
@@ -58,6 +59,11 @@ struct SubjectDetailView: View {
                             .foregroundStyle(stats.absencesLeft() == nil ? Color.red : Color.secondary)
                     }
                 }
+                let focused = FocusModel.shared.minutesThisWeek(subjectID: subject.id)
+                if focused > 0 {
+                    LabeledContent("Фокус за неделю", value: FocusStats.format(minutes: focused))
+                }
+                FocusStartMenu(title: subject.name, subjectID: subject.id) { showFocus = true }
             }
 
             Section("Ближайшие пары") {
@@ -106,6 +112,7 @@ struct SubjectDetailView: View {
             }
         }
         .navigationTitle(subject.displayShort)
+        .sheet(isPresented: $showFocus) { FocusSheet() }
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $openLesson) { l in
             LessonDetailSheet(lessonID: l.id, day: l.day)
