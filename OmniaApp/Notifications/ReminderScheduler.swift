@@ -55,14 +55,14 @@ final class ReminderScheduler {
 
     /// Recomputes reminders. Cheap to call often: runs are coalesced and only changed
     /// requests are removed or added.
-    func refresh(lessons: [ResolvedLesson], context: ModelContext) {
+    func refresh(lessons: [ResolvedLesson], context: ModelContext, weather: [LocalDay: String] = [:]) {
         let homework = Self.openHomework(context)
         let settings = settings
         work?.cancel()
         work = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            let planned = ReminderPlanner.plan(lessons: lessons, homework: homework, settings: settings, now: Date())
+            let planned = ReminderPlanner.plan(lessons: lessons, homework: homework, settings: settings, now: Date(), weather: weather)
             await apply(planned)
         }
     }

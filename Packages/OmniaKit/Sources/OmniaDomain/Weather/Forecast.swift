@@ -131,6 +131,20 @@ public struct DailyWeather: Hashable, Codable, Sendable {
     }
 }
 
+extension DailyWeather {
+    /// "−3…+1°, снег" — one line for the morning overview.
+    public var briefRu: String {
+        func t(_ v: Double) -> String {
+            let n = Int(v.rounded())
+            return n > 0 ? "+\(n)" : n < 0 ? "−\(-n)" : "0"
+        }
+        let lo = t(temperatureMin), hi = t(temperatureMax)
+        var s = (lo == hi ? lo : "\(lo)…\(hi)") + "°, " + code.titleRu.lowercased()
+        if !code.isRain && !code.isSnow, let p = precipitationProbabilityMax, p >= 50 { s += ", осадки \(p)%" }
+        return s
+    }
+}
+
 public struct Forecast: Hashable, Codable, Sendable {
     public var latitude: Double
     public var longitude: Double

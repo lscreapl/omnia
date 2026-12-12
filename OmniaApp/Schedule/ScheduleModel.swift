@@ -16,6 +16,8 @@ final class ScheduleModel {
     private(set) var marks: [UUID: AttendanceStatus] = [:]
     var lastError: String?
     var scheduleEnabled = true
+    /// Morning reminders mention the day's weather when the weather module is on.
+    var weatherEnabled = false
 
     init(repository: ScheduleRepository) {
         self.repository = repository
@@ -33,10 +35,20 @@ final class ScheduleModel {
         WidgetSnapshot.make(timetable: active, stored: stored, today: today, scheduleEnabled: scheduleEnabled)
     }
 
+    /// Re-plans local notifications (also after a new forecast arrives).
+    func refreshReminders() {
+        var weather: [LocalDay: String] = [:]
+        if weatherEnabled {
+            for d in WeatherModel.shared.forecast?.daily ?? [] { weather[d.day] = d.briefRu }
+        }
+        ReminderScheduler.shared.refresh(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: ReminderPlanner.lessonHorizonDays)) : [],
+                                         context: repository.context, weather: weather)
+    }
+
     func refreshWidgets() {
         repository.writeWidgetSnapshot(scheduleEnabled: scheduleEnabled)
         WidgetCenter.shared.reloadAllTimelines()
-        ReminderScheduler.shared.refresh(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: ReminderPlanner.lessonHorizonDays)) : [], context: repository.context)
+        refreshReminders()
         WeatherModel.shared.update(lessons: scheduleEnabled ? lessons(from: .today(), through: .today().adding(days: 8)) : [])
     }
 

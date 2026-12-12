@@ -191,4 +191,20 @@ import Testing
         let late = ReminderPlanner.plan(lessons: [], homework: [exam], settings: settings, now: at(monday.adding(days: 5), 0), calendar: calendar)
         #expect(late.filter { $0.kind == .exam }.count == 1)
     }
+
+    @Test func morningIncludesWeather() throws {
+        let f = Fixture()
+        let settings = ReminderSettings(morningEnabled: true, morningTime: TimeOfDay(hour: 7, minute: 30))
+        let all = lessons(f)
+        let first = try #require(all.first)
+        let w = DailyWeather(day: first.day, code: WeatherCode(73), temperatureMin: -3.4, temperatureMax: 0.6,
+                             precipitationProbabilityMax: 80)
+        #expect(w.briefRu == "−3…+1°, снег")
+        let plan = ReminderPlanner.plan(lessons: all, homework: [], settings: settings, now: at(monday, 0),
+                                        calendar: calendar, weather: [first.day: w.briefRu])
+        let r = try #require(plan.first { $0.fireDate == at(first.day, 7, 30) })
+        #expect(r.body.hasSuffix("\n−3…+1°, снег"))
+        let other = try #require(plan.first { $0.fireDate != at(first.day, 7, 30) })
+        #expect(!other.body.contains("°"))
+    }
 }

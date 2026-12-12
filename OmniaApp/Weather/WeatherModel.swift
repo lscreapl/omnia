@@ -93,6 +93,7 @@ final class WeatherModel {
             }
             let f = try await client.forecast(latitude: coords.latitude, longitude: coords.longitude)
             forecast = f
+            AppEnvironment.model.schedule.refreshReminders()
             lastError = nil
             if let data = try? JSONEncoder().encode(f) {
                 UserDefaults.standard.set(data, forKey: Self.cacheKey)

@@ -107,7 +107,8 @@ public enum ReminderPlanner {
         settings: ReminderSettings,
         now: Date,
         calendar: Calendar = .current,
-        budget: Int = defaultBudget
+        budget: Int = defaultBudget,
+        weather: [LocalDay: String] = [:]
     ) -> [PlannedReminder] {
         var result: [PlannedReminder] = []
         let byID = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -144,7 +145,7 @@ public enum ReminderPlanner {
 
         if settings.morningEnabled {
             result += morningReminders(lessons: lessons, homework: homework, byID: byID,
-                                       settings: settings, now: now, calendar: calendar)
+                                       settings: settings, now: now, calendar: calendar, weather: weather)
         }
 
         result.sort { ($0.fireDate, $0.id) < ($1.fireDate, $1.id) }
@@ -209,7 +210,8 @@ public enum ReminderPlanner {
 
     /// One overview per study day: "Сегодня 3 пары, с 10:40" / "Физика, Матан, Китайский · домашка: 2".
     static func morningReminders(lessons: [ResolvedLesson], homework: [HomeworkItem], byID: [UUID: ResolvedLesson],
-                                 settings: ReminderSettings, now: Date, calendar: Calendar) -> [PlannedReminder] {
+                                 settings: ReminderSettings, now: Date, calendar: Calendar,
+                                 weather: [LocalDay: String] = [:]) -> [PlannedReminder] {
         let scheduled = lessons.filter { $0.occurrence.status == .scheduled }
         let byDay = Dictionary(grouping: scheduled, by: \.day)
         var dueByDay: [LocalDay: Int] = [:]
@@ -233,7 +235,8 @@ public enum ReminderPlanner {
                 title = "Сегодня пар нет"
             }
             if tasks > 0 { body.append("сдать: \(RussianPlural.count(tasks, "задание", "задания", "заданий"))") }
-            let text = body.joined(separator: " · ")
+            var text = body.joined(separator: " · ")
+            if let w = weather[day] { text = text.isEmpty ? w : "\(text)\n\(w)" }
             result.append(PlannedReminder(
                 id: makeID(kind: .morning, entity: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), fire: fire, content: title + text),
                 kind: .morning, fireDate: fire, title: title, body: text, threadID: "omnia.morning"))
